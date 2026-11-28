@@ -64,7 +64,7 @@ def change_pass():
     </style>
     """, unsafe_allow_html=True)
 
-    if st.button("←", help="Back to Settings"):
+    if st.button("← Back to Settings"):
             st.switch_page("views/settings.py")
 
     with st.container(key="password_fields"):

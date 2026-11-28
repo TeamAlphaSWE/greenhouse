@@ -92,7 +92,7 @@ with st.container(key="alerts_section"):
     )
 
 with st.container(key="privacy_section"):
-    st.subheader("Privacy/ Secruity")
+    st.subheader("Privacy/Security")
     if st.button("Change Password"):
         st.switch_page("views/change_pass.py")
 

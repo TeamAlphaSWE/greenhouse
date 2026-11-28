@@ -27,8 +27,12 @@ else:
     )
     with st.sidebar:
         for page in visible_pages:
+            st.markdown(
+                '<style>[data-testid="stPageLink"] *{color:#fffdf4 !important;}</style>',
+                unsafe_allow_html=True,
+            )        
             st.page_link(page)
-
+            
     if "settings" not in st.session_state:
         try:
             st.session_state["settings"] = get_settings()
