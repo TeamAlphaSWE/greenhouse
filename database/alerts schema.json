@@ -45,6 +45,13 @@
     },
     "notified": {
       "type": "boolean"
+    },
+    "explanation": {
+      "type": "string"
+    },
+    "explanation_status": {
+      "type": "string",
+      "enum": ["complete", "skipped", "failed"]
     }
   },
   "$defs": {
