@@ -40,3 +40,10 @@ class Config:
     AI_TIMEOUT = int(
         os.environ.get("AI_TIMEOUT", "30")
     )
+
+    # Alert explanations: repeated alerts for the same sensor/measurement
+    # within this many minutes of the last explanation reuse it instead of
+    # generating a near-identical one.
+    ALERT_EXPLANATION_COOLDOWN_MINUTES = int(
+        os.environ.get("ALERT_EXPLANATION_COOLDOWN_MINUTES", "60")
+    )

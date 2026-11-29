@@ -10,7 +10,13 @@ class SensorDataRepository(Repository):
         if oid is None:
             return []
         return self.find({"sensor_id": oid}, sort=[("timestamp", 1)])
-    
+
+    def find_since(self, sensor_id: str, since: datetime) -> list[dict]:
+        oid = self._to_object_id(sensor_id)
+        if oid is None:
+            return []
+        return self.find({"sensor_id": oid, "timestamp": {"$gte": since}}, sort=[("timestamp", 1)])
+
     def find_latest_by_sensor_id(self, sensor_id: str) -> dict | None:
         oid = self._to_object_id(sensor_id)
         if oid is None:
