@@ -1,9 +1,10 @@
 from datetime import datetime, timezone
 
 from bson import ObjectId
-from flask import Blueprint, current_app, jsonify, request
+from flask import Blueprint, current_app, g, jsonify, request
 from pymongo.errors import PyMongoError
 
+from app.auth import require_auth
 from app.repositories.sensor_data import sensor_data as sensor_data_repository
 from app.repositories.sensors import sensors as sensor_repository
 from app.repositories.zones import zones as zone_repository
@@ -54,7 +55,11 @@ def get_sensor_health():
 
 
 @sensors.patch("/<sensor_id>")
+@require_auth
 def activate_sensor(sensor_id):
+    if g.user.get("admin") is not True:
+        return jsonify({"error": "Admin access required"}), 403
+
     if sensor_repository._to_object_id(sensor_id) is None:
         return jsonify({"error": "Invalid sensor id"}), 400
 
