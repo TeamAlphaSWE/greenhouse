@@ -12,7 +12,7 @@ from PIL import Image
 from api_client import BACKEND_URL, TIMEOUT_SECONDS, auth_headers
 from charts import time_series_chart
 from components.area_map import area_map
-from theme import inject_sidebar
+from theme import CREAM, DARK_GREEN, GOLD, LIGHT_GREEN, PAGE, TEXT, inject_sidebar
 from units import fmt, temperature_unit, to_display, to_local, viewer_timezone
 #----------------------
 # Page Brand Colors Please Keep
@@ -146,7 +146,7 @@ def region_svg(region, areas_with_sensor, areas_by_id, unit, selected_area_id, v
     if selected:
         rect += (
             f'<rect x="{x - 1:.1f}" y="{y - 1:.1f}" width="{w + 2:.1f}" height="{h + 2:.1f}" '
-            f'rx="5" fill="none" stroke="#d4af37" stroke-width="3"/>'
+            f'rx="5" fill="none" stroke="{GOLD}" stroke-width="3"/>'
         )
     line_height = 22
     start_y = y + h / 2 - (len(lines) - 1) * line_height / 2
@@ -173,9 +173,9 @@ def render_map(regions, areas_with_sensor, areas_by_id, unit, selected_area_id, 
     )
     return f"""<style>
 .map-filler {{ fill: none; stroke: #9aa79a; stroke-width: 1; }}
-.map-label-filler {{ font: {MAP_FILLER_FONT_SIZE}px sans-serif; fill: #18372a; }}
+.map-label-filler {{ font: {MAP_FILLER_FONT_SIZE}px sans-serif; fill: {TEXT}; }}
 .map-label-name {{ font: 600 20px sans-serif; pointer-events: none; }}
-.map-label-value {{ font: 600 20px sans-serif; fill: #18372a; pointer-events: none; }}
+.map-label-value {{ font: 600 20px sans-serif; fill: {TEXT}; pointer-events: none; }}
 .map-region {{ cursor: pointer; }}
 .map-region rect {{ transition: fill-opacity .15s ease; }}
 .map-region:hover rect {{ filter: brightness(1.35); }}
@@ -185,112 +185,108 @@ def render_map(regions, areas_with_sensor, areas_by_id, unit, selected_area_id, 
 
 inject_sidebar()
 
-st.markdown("""
+st.markdown(f"""
 <style>
 html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"],
-[data-testid="stMainBlockContainer"] {
- background:#f6f7ef !important;
-}
-[data-testid="stSidebar"], [data-testid="stSidebarNav"] {
- background:#123d2d !important;
-}
-[data-testid="stSidebarNav"] * {
- color:#fffdf4;
-}
-.gh-dashboard-hero { background:#123d2d; color:#fffdf4; padding:28px 30px;
- border-radius:20px; margin-bottom:24px; }
-.gh-dashboard-hero p { color:#d4af37; font-size:12px; font-weight:700; letter-spacing:2px;
- text-transform:uppercase; margin:0 0 10px; }
-.gh-dashboard-hero h1 { color:#fffdf4; font-size:clamp(28px,5vw,42px);
- margin:0; padding:0; line-height:1.2; }
-.st-key-sensor_trends {
- background:#fff; border:1px solid #dce4d6; border-radius:18px; padding:20px;
+[data-testid="stMainBlockContainer"] {{
+ background:{PAGE} !important;
+}}
+[data-testid="stSidebar"], [data-testid="stSidebarNav"] {{
+ background:{DARK_GREEN} !important;
+}}
+[data-testid="stSidebarNav"] * {{
+ color:{CREAM};
+}}
+.gh-dashboard-hero {{ background:{DARK_GREEN}; color:{CREAM}; padding:24px 30px;
+ border-radius:20px; margin-bottom:24px; }}
+.gh-dashboard-hero p {{ color:{GOLD}; font-size:12px; font-weight:700; letter-spacing:2px;
+ text-transform:uppercase; margin:8px 0 0; padding-top:5px; }}
+.gh-dashboard-hero h1 {{ color:{CREAM}; font-size:clamp(26px,4vw,38px);
+ margin:0; padding:0; line-height:1.2; }}
+.st-key-sensor_trends {{
+ background:#fff; border:1px solid {LIGHT_GREEN}; border-radius:18px; padding:20px;
  color:#000;
-}
-.st-key-sensor_trends .st-key-trend_sensor button,
-.st-key-sensor_trends .st-key-trend_sensor button *,
-.st-key-sensor_trends .st-key-trend_range button,
-.st-key-sensor_trends .st-key-trend_range button * {
- color:#d4af37 !important;
- -webkit-text-fill-color:#d4af37 !important;
-}
+}}
 .st-key-sensor_trends h1, .st-key-sensor_trends h2, .st-key-sensor_trends h3,
 .st-key-sensor_trends p, .st-key-sensor_trends label,
-.st-key-sensor_trends [data-testid="stCaptionContainer"] {
+.st-key-sensor_trends [data-testid="stCaptionContainer"] {{
  color:#000 !important;
-}
+}}
+.st-key-sensor_trends button p {{
+ color:inherit !important;
+}}
 
 /* KPI Customization */
-.st-key-area_overview_card { background:#fffdf4; color:#18372a; border:1px solid #dce4d6; border-radius:20px; padding:26px 28px 22px;
- margin-bottom:24px; }
+.st-key-area_overview_card {{ background:{CREAM}; color:{TEXT}; border:1px solid {LIGHT_GREEN}; border-radius:20px; padding:26px 28px 22px;
+ margin-bottom:24px; }}
 .st-key-area_overview_card h2, .st-key-area_overview_card h3, .st-key-area_overview_card h4,
-.st-key-area_overview_card p, .st-key-area_overview_card span, .st-key-area_overview_card label {
- color:#18372a; }
-.st-key-area_overview_card small { color:#18372a; }
-.st-key-area_overview_card [data-testid="stMetric"] { text-align:left; padding:0; }
-.st-key-area_overview_card [data-testid="stMetricValue"] { color:#284a30; font-weight:700; }
-.st-key-area_overview_card [data-testid="stMetricLabel"] { color:#526352; }
+.st-key-area_overview_card p, .st-key-area_overview_card span, .st-key-area_overview_card label {{
+ color:{TEXT}; }}
+.st-key-area_overview_card small {{ color:{TEXT}; }}
+.st-key-area_overview_card [data-testid="stMetric"] {{ text-align:left; padding:0; }}
+.st-key-area_overview_card [data-testid="stMetricValue"] {{ color:#284a30; font-weight:700; }}
+.st-key-area_overview_card [data-testid="stMetricLabel"] {{ color:#526352; }}
 .st-key-area_kpi_in_range [data-testid="stMetricValue"],
-.st-key-area_kpi_in_range [data-testid="stMetricLabel"] { color:#2e7d32; }
-.area-kpi { display:flex; flex-direction:column; align-items:center; text-align:center; }
-.area-kpi-value { color:#284a30; font-size:calc(2rem + 4px); font-weight:700; line-height:1.2; }
-.area-kpi-label { color:#526352; font-size:.875rem; }
-.area-kpi--normal .area-kpi-value, .area-kpi--normal .area-kpi-label { color:#2e7d32; }
-.area-kpi--attention .area-kpi-value, .area-kpi--attention .area-kpi-label { color:#d32f2f; }
-.area-map-title {
- color:#18372a; font-size:calc(1.75rem + 5px); font-weight:600;
+.st-key-area_kpi_in_range [data-testid="stMetricLabel"] {{ color:#2e7d32; }}
+.area-kpi {{ display:flex; flex-direction:column; align-items:center; text-align:center; }}
+.area-kpi-value {{ color:#284a30; font-size:calc(2rem + 4px); font-weight:700; line-height:1.2; }}
+.area-kpi-label {{ color:#526352; font-size:.875rem; }}
+.area-kpi--normal .area-kpi-value, .area-kpi--normal .area-kpi-label {{ color:#2e7d32; }}
+.area-kpi--attention .area-kpi-value, .area-kpi--attention .area-kpi-label {{ color:#d32f2f; }}
+.area-map-title {{
+ color:{TEXT}; font-size:calc(1.75rem + 5px); font-weight:600;
  text-align:left; margin:0;
-}
-.area-map-header {
+}}
+.area-map-header {{
  display:flex; align-items:center; justify-content:space-between;
  gap:16px; padding-top:5px; margin-bottom:14px;
-}
-.area-map-legend {
+}}
+.area-map-legend {{
  display:flex; align-items:center; justify-content:flex-end;
- gap:14px; color:#18372a; white-space:nowrap;
-}
-.area-map-legend-item { display:flex; align-items:center; gap:5px; }
-@media(max-width:700px) {
- .area-map-header { align-items:flex-start; flex-direction:column; }
- .area-map-legend { justify-content:flex-start; flex-wrap:wrap; white-space:normal; }
-}
-.st-key-area_overview_card hr { border-color:#d5dfcd; }
-.st-key-area_map_panel { background:#f6f7ef; border:1px solid #dce4d6; border-radius:12px;
- padding:18px 20px 14px; margin:4px 0 16px; }
+ gap:14px; color:{TEXT}; white-space:nowrap;
+}}
+.area-map-legend-item {{ display:flex; align-items:center; gap:5px; }}
+@media(max-width:700px) {{
+ .area-map-header {{ align-items:flex-start; flex-direction:column; }}
+ .area-map-legend {{ justify-content:flex-start; flex-wrap:wrap; white-space:normal; }}
+}}
+.st-key-area_overview_card hr {{ border-color:#d5dfcd; }}
+.st-key-area_map_panel {{ background:{PAGE}; border:1px solid {LIGHT_GREEN}; border-radius:12px;
+ padding:18px 20px 14px; margin:4px 0 16px; }}
 .st-key-area_map_panel h4, .st-key-area_map_panel p,
-.st-key-area_map_panel [data-testid="stCaptionContainer"] { color:#18372a; }
-.st-key-area_map_panel [data-testid="stCaptionContainer"] { text-align:center; }
-.st-key-area_detail { background:#fff; border:1px solid #dce4d6; border-radius:14px;
- min-height:110px; padding:14px 16px; margin-top:10px; }
-.st-key-area_detail [data-testid="stHorizontalBlock"] { gap:.65rem; }
-.st-key-area_detail [data-testid="stColumn"] [data-testid="stVerticalBlock"] { gap:.15rem; }
-.st-key-area_detail [data-testid="stCaptionContainer"] {
+.st-key-area_map_panel [data-testid="stCaptionContainer"] {{ color:{TEXT}; }}
+.st-key-area_map_panel [data-testid="stCaptionContainer"] {{ text-align:center; }}
+.st-key-area_detail {{ background:#fff; border:1px solid {LIGHT_GREEN}; border-radius:14px;
+ min-height:110px; padding:14px 16px; margin-top:10px; }}
+.st-key-area_detail [data-testid="stHorizontalBlock"] {{ gap:.65rem; }}
+.st-key-area_detail [data-testid="stColumn"] [data-testid="stVerticalBlock"] {{ gap:.15rem; }}
+.st-key-area_detail [data-testid="stCaptionContainer"] {{
  color:#526352; line-height:1.1; margin-bottom:2px;
- font-size:calc(1rem); font-style:normal; color:#000; }
-.st-key-area_detail [data-testid="stMarkdownContainer"] p {
- color:#18372a; margin:0; line-height:1.25; font-size:calc(1rem + 10px); }
-.st-key-area_detail .area-header { margin:0; }
-.st-key-area_detail .area-title-row { display:flex; align-items:center; gap:10px; }
-.st-key-area_detail .area-last-seen {
- color:#526352; font-size:.8rem; line-height:1.2; margin-top:3px; }
-.st-key-area_detail .area-header .area-name {
- font-weight:700; font-size:1.1rem; color:#18372a; }
-.st-key-area_detail .area-header .area-status {
+ font-size:calc(1rem); font-style:normal; color:#000; }}
+.st-key-area_detail [data-testid="stMarkdownContainer"] p {{
+ color:{TEXT}; margin:0; line-height:1.25; font-size:calc(1rem + 10px); }}
+.st-key-area_detail .area-header {{ margin:0; }}
+.st-key-area_detail .area-title-row {{ display:flex; align-items:center; gap:10px; }}
+.st-key-area_detail .area-last-seen {{
+ color:#526352; font-size:.8rem; line-height:1.2; margin-top:3px; }}
+.st-key-area_detail .area-header .area-name {{
+ font-weight:700; font-size:1.1rem; color:{TEXT}; }}
+.st-key-area_detail .area-header .area-status {{
  display:inline-flex; align-items:center; justify-content:center;
  padding:4px 10px; border-radius:8px; background:#d9f4df; color:#284a30;
- font-size:0.9rem; font-weight:600; line-height:1.2; }
-.st-key-area_detail .area-value-row { margin-top:4px; }
-.st-key-area_detail .area-empty-message { color:#526352; font-size:.95rem; margin:0; }]
+ font-size:0.9rem; font-weight:600; line-height:1.2; }}
+.st-key-area_detail .area-value-row {{ margin-top:4px; }}
+.st-key-area_detail .area-empty-message {{ color:#526352; font-size:.95rem; margin:0; }}]
 
-@media(max-width:540px) {
- .gh-dashboard-hero { padding:22px 18px; }
- .st-key-sensor_trends { padding:12px; }
- .st-key-area_overview_card { padding:18px 16px; }
- .st-key-area_map_panel { padding:12px 10px 8px; }
-}
+@media(max-width:540px) {{
+ .gh-dashboard-hero {{ padding:22px 18px; }}
+ .st-key-sensor_trends {{ padding:12px; }}
+ .st-key-area_overview_card {{ padding:18px 16px; }}
+ .st-key-area_map_panel {{ padding:12px 10px 8px; }}
+}}
 </style>
-<header class="gh-dashboard-hero"><p>Greenhouse Project / Dashboard</p>
-<h1>A clearer view of your greenhouse.</h1></header>
+<header class="gh-dashboard-hero"><h1>Greenhouse Dashboard</h1>
+<p>A clearer view of your greenhouse.</p></header>
 """, unsafe_allow_html=True)
 
 

@@ -1,7 +1,7 @@
 
 import streamlit as st
 import requests
-from theme import page_header
+from theme import CREAM, DARK_GREEN, LIGHT_GREEN, PAGE, TEXT, page_header
 
 def change_pass():
 
@@ -13,54 +13,35 @@ def change_pass():
         layout="wide"
     )
 
-    st.markdown("""
+    st.markdown(f"""
     <style>
     html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"],
-    [data-testid="stMainBlockContainer"] {
-        background: #f6f7ef !important;
-    }
-    [data-testid="stMain"] * {
-        color: #18372A !important;
-    }
-    [data-testid="stMain"] .gh-page-hero h1 {
-        color: #fffdf4 !important;
-    }
-    [data-testid="stMain"] .gh-page-hero .gh-page-sub {
-        color: #d4af37 !important;
-    }
-    [data-testid="stMain"] button {
-        background: #123d2d !important;
-        border-color: #123d2d !important;
-    }
+    [data-testid="stMainBlockContainer"] {{
+        background: {PAGE} !important;
+    }}
+    [data-testid="stMain"] button {{
+        background: {DARK_GREEN} !important;
+        border-color: {DARK_GREEN} !important;
+    }}
     [data-testid="stMain"] button,
-    [data-testid="stMain"] button * {
-        color: #fffdf4 !important;
-        -webkit-text-fill-color: #fffdf4 !important;
-    }
-    .st-key-password_fields [data-baseweb="input"] > div {
-        background: #FFFDF4 !important;
-        border-color: #FFFDF4 !important;
-    }
-    .st-key-password_fields input[type="password"] {
-        background: transparent !important;
-        color: #000000 !important;
-        -webkit-text-fill-color: #000000 !important;
-    }
-    .st-key-password_fields [data-baseweb="input"] button {
-        background: #FFFDF4 !important;
-        border-color: #FFFDF4 !important;
-        color: #000000 !important;
-    }
-    .st-key-password_fields [data-baseweb="input"] button * {
-        color: #000000 !important;
-        -webkit-text-fill-color: #000000 !important;
-    }
-    .st-key-password_fields {
-        background: #DCE4D6;
-        border: 1px solid #DCE4D6;
+    [data-testid="stMain"] button * {{
+        color: {CREAM} !important;
+        -webkit-text-fill-color: {CREAM} !important;
+    }}
+    .st-key-password_fields [data-baseweb="input"] button {{
+        background: {LIGHT_GREEN} !important;
+        border-color: {LIGHT_GREEN} !important;
+    }}
+    .st-key-password_fields [data-baseweb="input"] button * {{
+        color: {TEXT} !important;
+        -webkit-text-fill-color: {TEXT} !important;
+    }}
+    .st-key-password_fields {{
+        background: {CREAM};
+        border: 1px solid {DARK_GREEN};
         border-radius: 12px;
         padding: 1.25rem;
-    }
+    }}
     </style>
     """, unsafe_allow_html=True)
 

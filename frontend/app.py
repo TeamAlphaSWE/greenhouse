@@ -2,6 +2,7 @@ import streamlit as st
 import requests        # for making HTTP requests to the Flask local server
 from settings_api import get_settings, DEFAULT_SETTINGS
 from user_api import get_current_user
+from theme import CREAM
 # Pandas and Numpy are a packaged deal since Pandas relies on Numpy for numerical operations!!
 # lets work on a dashboard!
 login = st.Page("login.py", title="Login")
@@ -29,7 +30,7 @@ else:
     with st.sidebar:
         for page in visible_pages:
             st.markdown(
-                '<style>[data-testid="stPageLink"] *{color:#fffdf4 !important;}</style>',
+                f'<style>[data-testid="stPageLink"] *{{color:{CREAM} !important;}}</style>',
                 unsafe_allow_html=True,
             )        
             st.page_link(page)
