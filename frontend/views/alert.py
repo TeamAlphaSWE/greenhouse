@@ -5,7 +5,7 @@ import streamlit as st
 
 from alert_utils import describe_alert
 from sensor_api import get_alerts, get_zones
-from theme import page_header
+from theme import CREAM, DARK_GREEN, GOLD, LIGHT_GREEN, PAGE, page_header
 from units import to_local
 
 st.set_page_config(
@@ -16,45 +16,45 @@ st.set_page_config(
 
 page_header("Greenhouse Alerts", "View temperature and humidity alerts for greenhouse zones.")
 
-st.markdown("""
+st.markdown(f"""
 <style>
 html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"],
-[data-testid="stMainBlockContainer"] {
-    background: #F6F7EF !important;
-}
-.gh-page-hero {
+[data-testid="stMainBlockContainer"] {{
+    background: {PAGE} !important;
+}}
+.gh-page-hero {{
     margin-bottom: 8px !important;
-}
-[data-testid="stMain"] hr {
+}}
+[data-testid="stMain"] hr {{
     margin: 0.25rem 0 !important;
-}
+}}
 .st-key-alert_summary_section,
-.st-key-recent_alerts_section {
-    background: #DCE4D6;
-    border: 1px solid #DCE4D6;
+.st-key-recent_alerts_section {{
+    background: {LIGHT_GREEN};
+    border: 1px solid {LIGHT_GREEN};
     border-radius: 12px;
     padding: 1.25rem;
     margin-bottom: 1rem;
-}
-.st-key-recent_alerts_section {
-    background: #FFFDF4;
-    border: 1px solid #123D2D;
+}}
+.st-key-recent_alerts_section {{
+    background: {CREAM};
+    border: 1px solid {DARK_GREEN};
     border-radius: 12px;
-}
-.st-key-alert_summary_section {
-    background: #FFFDF4;
-    border: 1px solid #123D2D;
+}}
+.st-key-alert_summary_section {{
+    background: {CREAM};
+    border: 1px solid {DARK_GREEN};
     border-radius: 12px;
-}
+}}
 [class*="st-key-recent_alert_"],
-[class*="st-key-unknown_temperature_alert_"] {
+[class*="st-key-unknown_temperature_alert_"] {{
     background: #FFF3CD !important;
-}
+}}
 [class*="st-key-recent_alert_"] [data-testid="stVerticalBlockBorderWrapper"],
-[class*="st-key-unknown_temperature_alert_"] [data-testid="stVerticalBlockBorderWrapper"] {
+[class*="st-key-unknown_temperature_alert_"] [data-testid="stVerticalBlockBorderWrapper"] {{
     background: #FFF3CD !important;
-    border: 2px solid #D4AF37 !important;
-}
+    border: 2px solid {GOLD} !important;
+}}
 </style>
 """, unsafe_allow_html=True)
 

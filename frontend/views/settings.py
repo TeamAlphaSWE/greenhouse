@@ -2,7 +2,7 @@ import requests
 import streamlit as st
 
 from settings_api import save_settings
-from theme import page_header
+from theme import CREAM, DARK_GREEN, PAGE, page_header
 from units import CELSIUS, FAHRENHEIT
 
 
@@ -16,30 +16,30 @@ st.set_page_config(
     layout="wide"
 )
 
-st.markdown("""
+st.markdown(f"""
 <style>
 html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"],
-[data-testid="stMainBlockContainer"] {
-    background: #F6F7EF !important;
-}
+[data-testid="stMainBlockContainer"] {{
+    background: {PAGE} !important;
+}}
 .st-key-temperature_section,
 .st-key-alerts_section,
-.st-key-privacy_section {
-    border: 1px solid #123D2D;
-    background: #FFFDF4;
+.st-key-privacy_section {{
+    border: 1px solid {DARK_GREEN};
+    background: {CREAM};
     border-radius: 12px;
     padding: 1.25rem;
     margin-bottom: 1rem;
-}
-.st-key-privacy_section button {
-    background: #123d2d !important;
-    border-color: #123d2d !important;
-}
+}}
+.st-key-privacy_section button {{
+    background: {DARK_GREEN} !important;
+    border-color: {DARK_GREEN} !important;
+}}
 .st-key-privacy_section button,
-.st-key-privacy_section button * {
-    color: #fffdf4 !important;
-    -webkit-text-fill-color: #fffdf4 !important;
-}
+.st-key-privacy_section button * {{
+    color: {CREAM} !important;
+    -webkit-text-fill-color: {CREAM} !important;
+}}
 </style>
 """, unsafe_allow_html=True)
 
