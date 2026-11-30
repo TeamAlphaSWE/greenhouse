@@ -22,15 +22,6 @@ html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"],
 [data-testid="stMainBlockContainer"] {
     background: #F6F7EF !important;
 }
-[data-testid="stMain"] * {
-    color: #18372A !important;
-}
-[data-testid="stMain"] .gh-page-hero h1 {
-    color: #fffdf4 !important;
-}
-[data-testid="stMain"] .gh-page-hero .gh-page-sub {
-    color: #d4af37 !important;
-}
 .gh-page-hero {
     margin-bottom: 8px !important;
 }

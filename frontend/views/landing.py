@@ -197,27 +197,23 @@ html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"],
 [data-testid="stSidebarNav"] * {
  color:#fffdf4;
 }
-.gh-dashboard-hero { background:#123d2d; color:#fffdf4; padding:28px 30px;
+.gh-dashboard-hero { background:#123d2d; color:#fffdf4; padding:24px 30px;
  border-radius:20px; margin-bottom:24px; }
 .gh-dashboard-hero p { color:#d4af37; font-size:12px; font-weight:700; letter-spacing:2px;
- text-transform:uppercase; margin:0 0 10px; }
-.gh-dashboard-hero h1 { color:#fffdf4; font-size:clamp(28px,5vw,42px);
+ text-transform:uppercase; margin:8px 0 0; padding-top:5px; }
+.gh-dashboard-hero h1 { color:#fffdf4; font-size:clamp(26px,4vw,38px);
  margin:0; padding:0; line-height:1.2; }
 .st-key-sensor_trends {
  background:#fff; border:1px solid #dce4d6; border-radius:18px; padding:20px;
  color:#000;
 }
-.st-key-sensor_trends .st-key-trend_sensor button,
-.st-key-sensor_trends .st-key-trend_sensor button *,
-.st-key-sensor_trends .st-key-trend_range button,
-.st-key-sensor_trends .st-key-trend_range button * {
- color:#d4af37 !important;
- -webkit-text-fill-color:#d4af37 !important;
-}
 .st-key-sensor_trends h1, .st-key-sensor_trends h2, .st-key-sensor_trends h3,
 .st-key-sensor_trends p, .st-key-sensor_trends label,
 .st-key-sensor_trends [data-testid="stCaptionContainer"] {
  color:#000 !important;
+}
+.st-key-sensor_trends button p {
+ color:inherit !important;
 }
 
 /* KPI Customization */
@@ -289,8 +285,8 @@ html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"],
  .st-key-area_map_panel { padding:12px 10px 8px; }
 }
 </style>
-<header class="gh-dashboard-hero"><p>Greenhouse Project / Dashboard</p>
-<h1>A clearer view of your greenhouse.</h1></header>
+<header class="gh-dashboard-hero"><h1>Greenhouse Dashboard</h1>
+<p>A clearer view of your greenhouse.</p></header>
 """, unsafe_allow_html=True)
 
 

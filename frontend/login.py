@@ -191,6 +191,20 @@ st.markdown(
     [data-testid="stTextInput"] input {{
         padding: 0 16px !important;
         font-size: 16px;
+        color: #18372a !important;
+        -webkit-text-fill-color: #18372a !important;
+        caret-color: #18372a;
+    }}
+
+    [data-testid="stTextInputRootElement"],
+    [data-testid="stTextInputRootElement"] > div,
+    [data-testid="stTextInputRootElement"] button {{
+        background: #dce4d6 !important;
+        border-color: #dce4d6 !important;
+    }}
+
+    [data-testid="stTextInputRootElement"] button svg {{
+        color: #18372a !important;
     }}
 
     .stFormSubmitButton,

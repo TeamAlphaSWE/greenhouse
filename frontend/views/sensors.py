@@ -28,15 +28,6 @@ html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"],
 [data-testid="stMainBlockContainer"] {
     background: #F6F7EF !important;
 }
-[data-testid="stMain"] * {
-    color: #18372A !important;
-}
-[data-testid="stMain"] .gh-page-hero h1 {
-    color: #fffdf4 !important;
-}
-[data-testid="stMain"] .gh-page-hero .gh-page-sub {
-    color: #d4af37 !important;
-}
 .st-key-temperature_chart,
 .st-key-humidity_chart,
 .st-key-battery_chart {
@@ -101,6 +92,18 @@ html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"],
 .st-key-sensor_page_date_range input {
     color: #fff !important;
     -webkit-text-fill-color: #fff !important;
+}
+.sensor-status {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 8px;
+    font-size: 0.875rem;
+    background: #d9f4df;
+    color: #284a30 !important;
+}
+.sensor-status--pending {
+    background: #fff3cd;
+    color: #664d03 !important;
 }
 </style>
 """, unsafe_allow_html=True)
@@ -287,12 +290,12 @@ with st.container(key="all_sensors_section"):
         row = st.columns([3, 2, 2])
         row[0].write(s.get("name") or s["hardware_id"])
         if s.get("status") == "pending":
-            row[1].badge("Pending", color="orange")
+            row[1].markdown("<span class='sensor-status sensor-status--pending'>Pending</span>", unsafe_allow_html=True)
             if row[2].button("Activate", key=f"activate-{s['id']}"):
                 st.session_state["activating_sensor_id"] = s["id"]
                 st.rerun()
         else:
-            row[1].badge("Active", color="green")
+            row[1].markdown("<span class='sensor-status'>Active</span>", unsafe_allow_html=True)
 
 st.divider()
 

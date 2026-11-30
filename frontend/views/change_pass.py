@@ -19,15 +19,6 @@ def change_pass():
     [data-testid="stMainBlockContainer"] {
         background: #f6f7ef !important;
     }
-    [data-testid="stMain"] * {
-        color: #18372A !important;
-    }
-    [data-testid="stMain"] .gh-page-hero h1 {
-        color: #fffdf4 !important;
-    }
-    [data-testid="stMain"] .gh-page-hero .gh-page-sub {
-        color: #d4af37 !important;
-    }
     [data-testid="stMain"] button {
         background: #123d2d !important;
         border-color: #123d2d !important;
@@ -37,27 +28,17 @@ def change_pass():
         color: #fffdf4 !important;
         -webkit-text-fill-color: #fffdf4 !important;
     }
-    .st-key-password_fields [data-baseweb="input"] > div {
-        background: #FFFDF4 !important;
-        border-color: #FFFDF4 !important;
-    }
-    .st-key-password_fields input[type="password"] {
-        background: transparent !important;
-        color: #000000 !important;
-        -webkit-text-fill-color: #000000 !important;
-    }
     .st-key-password_fields [data-baseweb="input"] button {
-        background: #FFFDF4 !important;
-        border-color: #FFFDF4 !important;
-        color: #000000 !important;
+        background: #DCE4D6 !important;
+        border-color: #DCE4D6 !important;
     }
     .st-key-password_fields [data-baseweb="input"] button * {
-        color: #000000 !important;
-        -webkit-text-fill-color: #000000 !important;
+        color: #18372A !important;
+        -webkit-text-fill-color: #18372A !important;
     }
     .st-key-password_fields {
-        background: #DCE4D6;
-        border: 1px solid #DCE4D6;
+        background: #FFFDF4;
+        border: 1px solid #123D2D;
         border-radius: 12px;
         padding: 1.25rem;
     }
