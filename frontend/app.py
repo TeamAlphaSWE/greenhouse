@@ -1,6 +1,7 @@
 import streamlit as st
 import requests        # for making HTTP requests to the Flask local server
 from settings_api import get_settings, DEFAULT_SETTINGS
+from user_api import get_current_user
 # Pandas and Numpy are a packaged deal since Pandas relies on Numpy for numerical operations!!
 # lets work on a dashboard!
 login = st.Page("login.py", title="Login")
@@ -12,7 +13,7 @@ ask=st.Page("views/ask.py", title="Ask Sprout 🌱")
 settings=st.Page("views/settings.py", title="Settings")
 credits=st.Page("views/credits.py", title="Credits")
 zones=st.Page("views/zones.py", title="Zones")
-change_pass=st.Page("views/change_pass.py", title="change password")
+change_password=st.Page("views/change_pass.py")
 
 if not st.session_state.get("logged_in", False):
     nav = st.navigation(
@@ -20,9 +21,19 @@ if not st.session_state.get("logged_in", False):
         position="hidden"
     )
 else:
+    visible_pages = [landing, sensors_page, zones, alert, ask, settings, credits]
     nav = st.navigation(
-        [landing, sensors_page, zones, alert, ask, settings, credits, change_pass]
+        [*visible_pages, change_password],
+        position="hidden"
     )
+    with st.sidebar:
+        for page in visible_pages:
+            st.markdown(
+                '<style>[data-testid="stPageLink"] *{color:#fffdf4 !important;}</style>',
+                unsafe_allow_html=True,
+            )        
+            st.page_link(page)
+            
     if "settings" not in st.session_state:
         try:
             st.session_state["settings"] = get_settings()
@@ -30,6 +41,11 @@ else:
             st.session_state["settings"] = dict(DEFAULT_SETTINGS)
             st.toast("Saved settings could not be loaded. Settings will be set to defaults.")
         st.session_state["temperature_unit"] = st.session_state["settings"]["temperature_unit"]
+    if "admin" not in st.session_state:
+        try:
+            st.session_state["admin"] = get_current_user().get("admin") is True
+        except (requests.RequestException, ValueError, KeyError):
+            st.session_state["admin"] = False
 
 if st.session_state.get("_last_page") != nav.title:
     st.session_state.pop("activating_sensor_id", None)

@@ -17,7 +17,7 @@ from app.sensor_health import sensor_health
 RECENT_HISTORY_HOURS = 24
 
 
-def current_conditions(area_name=None):
+def current_conditions(area_name=None, config=None):
     """Current temperature/humidity vs. target for every area, or one area by name."""
     zone_list = zone_repository.find(sort=[("name", 1)])
     sensor_list = sensor_repository.find()
@@ -27,9 +27,10 @@ def current_conditions(area_name=None):
     )
     latest_by_area = {s["area_id"]: latest.get(s["id"]) for s in assigned}
 
+    now = datetime.now(timezone.utc)
     areas = [
         {"zone": zone.get("name"), **area}
-        for zone in build_overview(zone_list, latest_by_area)
+        for zone in build_overview(zone_list, latest_by_area, config, now)
         for area in zone["areas"]
     ]
     if area_name:
@@ -49,24 +50,21 @@ def sensor_status(sensor_name=None, config=None):
     return [sensor_health(s, latest.get(s["id"]), config) for s in sensor_list]
 
 
-def sensor_history(sensor_name, hours=RECENT_HISTORY_HOURS, now=None):
+def sensor_history(sensor_name, hours=RECENT_HISTORY_HOURS, now=None, sensor=None):
     """Min/max/avg per measurement for one named sensor over a recent window.
 
     Returns None if no sensor has that name, or {} if it has no readings in
-    the window.
+    the window. Pass `sensor` when the caller already has the sensor doc, to
+    skip looking it up again by name.
     """
-    sensor = sensor_repository.find_one({"name": sensor_name})
+    if sensor is None:
+        sensor = sensor_repository.find_one({"name": sensor_name})
     if sensor is None:
         return None
 
     since = (now or datetime.now(timezone.utc)) - timedelta(hours=hours)
     by_type: dict[str, list[float]] = {}
-    for reading in sensor_data_repository.find_by_sensor_id(sensor["id"]):
-        timestamp = reading["timestamp"]
-        if timestamp.tzinfo is None:
-            timestamp = timestamp.replace(tzinfo=timezone.utc)
-        if timestamp < since:
-            continue
+    for reading in sensor_data_repository.find_since(sensor["id"], since):
         for value in reading.get("values", []):
             by_type.setdefault(value["type"], []).append(value["value"])
 
