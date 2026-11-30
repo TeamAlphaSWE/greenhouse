@@ -8,10 +8,11 @@ login = st.Page("login.py", title="Login")
 landing=st.Page("views/landing.py", title="Home", default=True)
 sensors_page=st.Page("views/sensors.py", title="Sensors")
 alert=st.Page("views/alert.py", title="Alert")
+ask=st.Page("views/ask.py", title="Ask Sprout 🌱")
 settings=st.Page("views/settings.py", title="Settings")
 credits=st.Page("views/credits.py", title="Credits")
 zones=st.Page("views/zones.py", title="Zones")
-report=st.Page("views/report.py", title="Report")
+change_password=st.Page("views/change_pass.py")
 
 if not st.session_state.get("logged_in", False):
     nav = st.navigation(
@@ -19,9 +20,19 @@ if not st.session_state.get("logged_in", False):
         position="hidden"
     )
 else:
+    visible_pages = [landing, sensors_page, zones, alert, ask, settings, credits]
     nav = st.navigation(
-        [landing, sensors_page, zones, alert, report, settings, credits]
+        [*visible_pages, change_password],
+        position="hidden"
     )
+    with st.sidebar:
+        for page in visible_pages:
+            st.markdown(
+                '<style>[data-testid="stPageLink"] *{color:#fffdf4 !important;}</style>',
+                unsafe_allow_html=True,
+            )        
+            st.page_link(page)
+            
     if "settings" not in st.session_state:
         try:
             st.session_state["settings"] = get_settings()
