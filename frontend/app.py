@@ -30,7 +30,7 @@ else:
     with st.sidebar:
         for page in visible_pages:
             st.markdown(
-                '<style>[data-testid="stPageLink"] *{color:#fffdf4 !important;}</style>',
+                f'<style>[data-testid="stPageLink"] *{{color:{CREAM} !important;}}</style>',
                 unsafe_allow_html=True,
             )        
             st.page_link(page)
