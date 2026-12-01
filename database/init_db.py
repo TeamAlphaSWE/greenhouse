@@ -299,6 +299,12 @@ try:
                 },
                 "notified": {
                     "bsonType": "bool"
+                },
+                "explanation": {
+                    "bsonType": "string"
+                },
+                "explanation_status": {
+                    "enum": ["complete", "skipped", "failed"]
                 }
             }
         }

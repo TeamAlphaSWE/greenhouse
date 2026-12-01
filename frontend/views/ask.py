@@ -39,7 +39,11 @@ if prompt:
                 if status == 401:
                     st.error("You're not signed in or your session has ended. Please sign in again.")
                 else:
-                    st.error(error.response.json().get("error", "Couldn't reach the assistant. Please try again."))
+                    try:
+                        detail = error.response.json().get("error")
+                    except ValueError:
+                        detail = None
+                    st.error(detail or "Couldn't reach the assistant. Please try again.")
             except requests.RequestException:
                 st.error("Couldn't reach the server. Please try again.")
             else:

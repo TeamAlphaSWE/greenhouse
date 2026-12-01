@@ -55,6 +55,7 @@ def test_question_is_sent_with_empty_history_and_response_is_rendered():
     assert sent == {
         "message": "tell me about humidity",
         "history": [],
+        "temperature_unit": "°C",
     }
     bubbles = app.chat_message
     assert bubbles[-2].name == "user"
@@ -76,6 +77,7 @@ def test_followup_question_includes_prior_turns_in_history():
             {"role": "user", "content": "first question"},
             {"role": "assistant", "content": "first answer"},
         ],
+        "temperature_unit": "°C",
     }
 
 
@@ -95,6 +97,20 @@ def test_assistant_unavailable_shows_error_and_does_not_save_history():
 
     assert app.error[0].value == "AI assistant is unavailable"
     assert app.session_state["assistant_history"] == []
+
+
+def test_non_json_error_body_shows_fallback_error():
+    """A proxy/gateway in front of the backend (e.g. nginx on timeout) can
+    return its own non-JSON error body instead of the backend's JSON."""
+    app = load()
+    response = MagicMock()
+    response.status_code = 504
+    response.json.side_effect = ValueError("Expecting value: line 1 column 1 (char 0)")
+    response.raise_for_status.side_effect = requests.HTTPError(response=response)
+
+    ask_question(app, "tell me about humidity", response)
+
+    assert app.error[0].value == "Couldn't reach the assistant. Please try again."
 
 
 def test_401_asks_user_to_sign_in_again():

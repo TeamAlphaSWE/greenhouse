@@ -11,8 +11,9 @@ from sensor_api import (
     get_zones,
     readings_to_frame,
 )
-from theme import page_header
+from theme import CREAM, DARK_GREEN, LIGHT_GREEN, PAGE, TEXT, page_header
 from units import temperature_unit, to_display, to_local
+from user_api import is_admin
 
 st.set_page_config(
     page_title="Sensors | Greenhouse",
@@ -22,86 +23,89 @@ st.set_page_config(
 
 page_header("Sensors", "Monitor your greenhouse sensors.")
 
-st.markdown("""
+st.markdown(f"""
 <style>
 html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"],
-[data-testid="stMainBlockContainer"] {
-    background: #F6F7EF !important;
-}
-[data-testid="stMain"] * {
-    color: #18372A !important;
-}
-[data-testid="stMain"] .gh-page-hero h1 {
-    color: #fffdf4 !important;
-}
-[data-testid="stMain"] .gh-page-hero .gh-page-sub {
-    color: #d4af37 !important;
-}
+[data-testid="stMainBlockContainer"] {{
+    background: {PAGE} !important;
+}}
 .st-key-temperature_chart,
 .st-key-humidity_chart,
-.st-key-battery_chart {
+.st-key-battery_chart {{
     background: #fff;
-    border: 1px solid #dce4d6;
+    border: 1px solid {LIGHT_GREEN};
     border-radius: 18px;
     padding: 20px;
-}
+}}
 .st-key-all_sensors_section,
 .st-key-sensor_health_section,
-.st-key-sensor_details_section {
-    background: #FFFDF4;
-    border: 1px solid #123D2D;
+.st-key-sensor_details_section {{
+    background: {CREAM};
+    border: 1px solid {DARK_GREEN};
     border-radius: 12px;
     padding: 1rem;
     margin-bottom: 0.5rem;
-}
-[data-testid="stMain"] hr {
+}}
+[data-testid="stMain"] hr {{
     margin: 0.5rem 0 !important;
-}
-.st-key-sensor_health_section {
-    background: #FFFDF4;
-}
+}}
+.st-key-sensor_health_section {{
+    background: {CREAM};
+}}
 .st-key-all_sensors_section [data-testid="stHeading"],
 .st-key-sensor_health_section [data-testid="stHeading"],
-.st-key-sensor_details_section [data-testid="stHeading"] {
+.st-key-sensor_details_section [data-testid="stHeading"] {{
     letter-spacing: 2px;
-}
+}}
 .st-key-all_sensors_section [data-testid="stHeading"] h3,
 .st-key-sensor_health_section [data-testid="stHeading"] h3,
-.st-key-sensor_details_section [data-testid="stHeading"] h3 {
+.st-key-sensor_details_section [data-testid="stHeading"] h3 {{
     text-decoration: underline;
-    text-decoration-color: #18372A;
+    text-decoration-color: {TEXT};
     text-underline-offset: 4px;
-}
+}}
 .st-key-all_sensors_section [data-testid="stHeading"] *,
 .st-key-sensor_health_section [data-testid="stHeading"] *,
-.st-key-sensor_details_section [data-testid="stHeading"] * {
-    color: #18372A !important;
-    -webkit-text-fill-color: #18372A !important;
-}
-.st-key-sensor_health_section * {
-    color: #18372A !important;
-}
-.st-key-sensor_page_sensor_selector [data-baseweb="select"] > div {
-    background: #123d2d !important;
-    border-color: #123d2d !important;
-}
+.st-key-sensor_details_section [data-testid="stHeading"] * {{
+    color: {TEXT} !important;
+    -webkit-text-fill-color: {TEXT} !important;
+}}
+.st-key-sensor_health_section * {{
+    color: {TEXT} !important;
+}}
+.st-key-sensor_page_sensor_selector [data-baseweb="select"] > div {{
+    background: {DARK_GREEN} !important;
+    border-color: {DARK_GREEN} !important;
+}}
 .st-key-sensor_page_sensor_selector [data-baseweb="select"] *,
 [role="listbox"] [role="option"],
-[role="listbox"] [role="option"] * {
+[role="listbox"] [role="option"] * {{
     color: #fff !important;
     -webkit-text-fill-color: #fff !important;
-}
-[role="listbox"] [role="option"] {
-    background: #123d2d !important;
-}
-.st-key-sensor_page_date_range [data-baseweb="input"] > div {
-    background: #123d2d !important;
-    border-color: #123d2d !important;
-}
-.st-key-sensor_page_date_range input {
+}}
+[role="listbox"] [role="option"] {{
+    background: {DARK_GREEN} !important;
+}}
+.st-key-sensor_page_date_range [data-baseweb="input"] > div {{
+    background: {DARK_GREEN} !important;
+    border-color: {DARK_GREEN} !important;
+}}
+.st-key-sensor_page_date_range input {{
     color: #fff !important;
     -webkit-text-fill-color: #fff !important;
-}
+}}
+.sensor-status {{
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 8px;
+    font-size: 0.875rem;
+    background: #d9f4df;
+    color: #284a30 !important;
+}}
+.sensor-status--pending {{
+    background: #fff3cd;
+    color: #664d03 !important;
+}}
 </style>
 """, unsafe_allow_html=True)
 
@@ -264,6 +268,9 @@ except requests.RequestException:
     st.stop()
 
 activating_sensor_id = st.session_state.get("activating_sensor_id")
+if activating_sensor_id and not is_admin():
+    st.session_state.pop("activating_sensor_id", None)
+    activating_sensor_id = None
 if activating_sensor_id:
     st.subheader("Activate sensor")
     show_activation_form(activating_sensor_id, sensors)
@@ -287,12 +294,12 @@ with st.container(key="all_sensors_section"):
         row = st.columns([3, 2, 2])
         row[0].write(s.get("name") or s["hardware_id"])
         if s.get("status") == "pending":
-            row[1].badge("Pending", color="orange")
-            if row[2].button("Activate", key=f"activate-{s['id']}"):
+            row[1].markdown("<span class='sensor-status sensor-status--pending'>Pending</span>", unsafe_allow_html=True)
+            if is_admin() and row[2].button("Activate", key=f"activate-{s['id']}"):
                 st.session_state["activating_sensor_id"] = s["id"]
                 st.rerun()
         else:
-            row[1].badge("Active", color="green")
+            row[1].markdown("<span class='sensor-status'>Active</span>", unsafe_allow_html=True)
 
 st.divider()
 
