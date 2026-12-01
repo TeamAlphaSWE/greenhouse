@@ -12,7 +12,9 @@ ask=st.Page("views/ask.py", title="Ask Sprout 🌱")
 settings=st.Page("views/settings.py", title="Settings")
 credits=st.Page("views/credits.py", title="Credits")
 zones=st.Page("views/zones.py", title="Zones")
+report=st.Page("views/report.py", title="Report")
 change_password=st.Page("views/change_pass.py")
+thresholds=st.Page("views/thresholds.py", title="Thresholds")
 
 if not st.session_state.get("logged_in", False):
     nav = st.navigation(
@@ -20,7 +22,7 @@ if not st.session_state.get("logged_in", False):
         position="hidden"
     )
 else:
-    visible_pages = [landing, sensors_page, zones, alert, ask, settings, credits]
+    visible_pages = [landing, sensors_page, zones, alert, report, ask, thresholds, settings, credits]
     nav = st.navigation(
         [*visible_pages, change_password],
         position="hidden"
