@@ -109,3 +109,30 @@ def test_chat_provider_failure_returns_502(app, client, monkeypatch):
 
     assert response.status_code == 502
     assert response.get_json() == {"error": "AI assistant is unavailable"}
+
+
+def test_chat_resolves_temperature_placeholders_to_celsius_by_default(app, client, monkeypatch):
+    mock_ai_service(app, monkeypatch, answer="It's {{temp:22.0}} in zone A.")
+
+    response = client.post("/api/v1/assistant/chat", json={"message": "How's zone A?"})
+
+    assert response.get_json() == {"answer": "It's 22°C in zone A."}
+
+
+def test_chat_resolves_temperature_placeholders_to_requested_fahrenheit(app, client, monkeypatch):
+    mock_ai_service(app, monkeypatch, answer="It's {{temp:22.0}} in zone A.")
+
+    response = client.post("/api/v1/assistant/chat", json={
+        "message": "How's zone A?", "temperature_unit": "°F",
+    })
+
+    assert response.get_json() == {"answer": "It's 71.6°F in zone A."}
+
+
+def test_chat_invalid_temperature_unit_returns_400(app, client, monkeypatch):
+    mock_ai_service(app, monkeypatch)
+
+    response = client.post("/api/v1/assistant/chat", json={"message": "How's zone A?", "temperature_unit": "K"})
+
+    assert response.status_code == 400
+    assert response.get_json() == {"error": "temperature_unit must be '°C' or '°F'"}

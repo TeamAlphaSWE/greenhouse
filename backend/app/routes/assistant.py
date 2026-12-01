@@ -2,6 +2,7 @@ from flask import Blueprint, current_app, jsonify, request
 
 from app.services.assistant_prompt import build_messages
 from app.services.assistant_tools import ASSISTANT_TOOLS
+from app.services.temperature import CELSIUS, VALID_UNITS, resolve_temperature_placeholders
 
 assistant = Blueprint("assistant", __name__, url_prefix="/api/v1/assistant")
 
@@ -23,6 +24,10 @@ def chat():
     if error:
         return jsonify({"error": error}), 400
 
+    temperature_unit = data.get("temperature_unit", CELSIUS)
+    if temperature_unit not in VALID_UNITS:
+        return jsonify({"error": "temperature_unit must be '°C' or '°F'"}), 400
+
     ai_service = current_app.extensions.get("ai_service")
     if ai_service is None:
         return jsonify({"error": "AI assistant is not configured"}), 503
@@ -35,7 +40,7 @@ def chat():
         current_app.logger.exception("Assistant request failed")
         return jsonify({"error": "AI assistant is unavailable"}), 502
 
-    return jsonify({"answer": answer})
+    return jsonify({"answer": resolve_temperature_placeholders(answer, temperature_unit)})
 
 
 def _validate_history(history):
