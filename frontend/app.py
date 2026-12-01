@@ -2,7 +2,7 @@ import streamlit as st
 import requests        # for making HTTP requests to the Flask local server
 from settings_api import get_settings, DEFAULT_SETTINGS
 from user_api import get_current_user
-from theme import CREAM
+from theme import CREAM, DARK_GREEN
 # Pandas and Numpy are a packaged deal since Pandas relies on Numpy for numerical operations!!
 # lets work on a dashboard!
 login = st.Page("login.py", title="Login")
@@ -34,6 +34,26 @@ else:
                 unsafe_allow_html=True,
             )        
             st.page_link(page)
+        st.markdown(f"""
+        <style>
+        .st-key-logout button {{
+            background:transparent !important;
+            border:1px solid {CREAM} !important;
+        }}
+        .st-key-logout button, .st-key-logout button * {{
+            color:{CREAM} !important;
+        }}
+        .st-key-logout button:hover {{
+            background:{CREAM} !important;
+        }}
+        .st-key-logout button:hover * {{
+            color:{DARK_GREEN} !important;
+        }}
+        </style>
+        """, unsafe_allow_html=True)
+        if st.button("Log out", key="logout"):
+            st.session_state.clear()
+            st.rerun()
             
     if "settings" not in st.session_state:
         try:
