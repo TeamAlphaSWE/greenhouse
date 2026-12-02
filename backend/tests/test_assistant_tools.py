@@ -4,7 +4,12 @@ from datetime import datetime, timedelta, timezone
 from bson import ObjectId
 
 from app.db import get_collection
-from app.services.assistant_tools import get_current_conditions, get_sensor_history, get_sensor_status
+from app.services.assistant_tools import (
+    get_current_conditions,
+    get_sensor_history,
+    get_sensor_placement_candidates,
+    get_sensor_status,
+)
 
 NOW = datetime(2026, 11, 23, 12, 0, tzinfo=timezone.utc)
 
@@ -115,3 +120,29 @@ def test_get_sensor_history_returns_stats(app):
 
     stats = json.loads(result)
     assert stats["temperature"] == {"min": 22.0, "max": 22.0, "avg": 22.0}
+
+
+def test_get_sensor_placement_candidates_none_returns_message(app):
+    area_id = ObjectId()
+    seed_zone_with_area(app, area_id)
+    with app.app_context():
+        get_collection("sensors").insert_one({
+            "name": "Sensor A", "hardware_id": "sensor-a", "area_id": area_id, "status": "active",
+        })
+
+    with app.app_context():
+        result = get_sensor_placement_candidates.invoke({})
+
+    assert result == "Every area already has an active sensor."
+
+
+def test_get_sensor_placement_candidates_flags_area_with_no_region(app):
+    area_id = ObjectId()
+    seed_zone_with_area(app, area_id)
+
+    with app.app_context():
+        result = get_sensor_placement_candidates.invoke({})
+
+    [candidate] = json.loads(result)
+    assert candidate["area_name"] == "Tomatoes"
+    assert candidate["region_assigned"] is False

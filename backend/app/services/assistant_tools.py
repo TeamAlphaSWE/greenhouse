@@ -50,4 +50,24 @@ def get_sensor_history(sensor_name: str, hours: int = 24) -> str:
     return json.dumps(stats, default=str)
 
 
-ASSISTANT_TOOLS = [get_current_conditions, get_sensor_status, get_sensor_history]
+@tool
+def get_sensor_placement_candidates() -> str:
+    """Get sensor-placement recommendations for the greenhouse.
+
+    For each area that has no active sensor, returns its nearest covered
+    neighbor area(s) by physical map adjacency, along with those neighbors'
+    target_conditions and current readings. Use this when asked where to add
+    a new sensor, or which areas lack coverage.
+    """
+    candidates = context.sensor_placement_candidates(current_app.config)
+    if not candidates:
+        return "Every area already has an active sensor."
+    return json.dumps(candidates, default=str)
+
+
+ASSISTANT_TOOLS = [
+    get_current_conditions,
+    get_sensor_status,
+    get_sensor_history,
+    get_sensor_placement_candidates,
+]
