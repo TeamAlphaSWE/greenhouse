@@ -10,6 +10,19 @@ from __future__ import annotations
 from app.sensor_health import is_stale, minutes_since
 
 
+def reading_values(reading):
+    """{"temperature":, "humidity":} from one sensor_data reading, or both
+    None if there's no reading."""
+    temperature = humidity = None
+    if reading:
+        for value in reading.get("values", []):
+            if value.get("type") == "temperature":
+                temperature = value.get("value")
+            elif value.get("type") == "humidity":
+                humidity = value.get("value")
+    return {"temperature": temperature, "humidity": humidity}
+
+
 def area_status(area, latest, config=None, now=None):
     """One area's status: {"normal", "out_of_range", "warning", "offline_unknown"}.
 
@@ -19,13 +32,8 @@ def area_status(area, latest, config=None, now=None):
     sensor_health.py does; without config, staleness can't be checked, so an
     in-range stale reading just reads as "normal" (unchanged old behavior).
     """
-    temperature = humidity = None
-    if latest:
-        for value in latest.get("values", []):
-            if value.get("type") == "temperature":
-                temperature = value.get("value")
-            elif value.get("type") == "humidity":
-                humidity = value.get("value")
+    values = reading_values(latest)
+    temperature, humidity = values["temperature"], values["humidity"]
 
     limits = area.get("target_conditions", {}).get("temperature", {})
     low, high = limits.get("min"), limits.get("max")

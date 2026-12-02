@@ -3,7 +3,12 @@ from datetime import datetime, timedelta, timezone
 from bson import ObjectId
 
 from app.db import get_collection
-from app.services.assistant_context import current_conditions, sensor_history, sensor_status
+from app.services.assistant_context import (
+    current_conditions,
+    sensor_history,
+    sensor_placement_candidates,
+    sensor_status,
+)
 
 NOW = datetime(2026, 11, 23, 12, 0, tzinfo=timezone.utc)
 
@@ -160,3 +165,79 @@ def test_sensor_history_custom_window(app):
     with app.app_context():
         assert sensor_history("Sensor A", hours=1, now=NOW) == {}
         assert sensor_history("Sensor A", hours=4, now=NOW) != {}
+
+
+def seed_map(app, regions):
+    with app.app_context():
+        return get_collection("maps").insert_one({
+            "name": "Floor 1", "image_path": "/maps/floor-1.png", "regions": regions,
+        }).inserted_id
+
+
+def seed_zone_with_areas(app, zone_name, areas):
+    with app.app_context():
+        get_collection("zones").insert_one({"name": zone_name, "areas": areas})
+
+
+def activate_sensor(app, area_id, name="Sensor A"):
+    with app.app_context():
+        return get_collection("sensors").insert_one({
+            "name": name,
+            "hardware_id": name.lower().replace(" ", "-"),
+            "area_id": area_id,
+            "status": "active",
+        }).inserted_id
+
+
+def test_sensor_placement_candidates_skips_area_with_active_sensor(app):
+    area_id = ObjectId()
+    seed_zone_with_areas(app, "North", [{"id": area_id, "name": "Tomatoes"}])
+    activate_sensor(app, area_id)
+
+    with app.app_context():
+        assert sensor_placement_candidates() == []
+
+
+def test_sensor_placement_candidates_flags_area_with_no_region(app):
+    area_id = ObjectId()
+    seed_zone_with_areas(app, "North", [{"id": area_id, "name": "Tomatoes"}])
+
+    with app.app_context():
+        candidates = sensor_placement_candidates()
+
+    assert candidates == [{
+        "area_id": area_id,
+        "area_name": "Tomatoes",
+        "zone_name": "North",
+        "region_assigned": False,
+        "neighbors": [],
+    }]
+
+
+def test_sensor_placement_candidates_ranks_nearest_covered_neighbor_with_its_reading(app):
+    gap_id, near_id, far_id = ObjectId(), ObjectId(), ObjectId()
+    gap_region, near_region, far_region = ObjectId(), ObjectId(), ObjectId()
+    seed_map(app, [
+        {"id": gap_region, "x": 0.0, "y": 0.0, "w": 0.1, "h": 0.1},
+        {"id": near_region, "x": 0.1, "y": 0.0, "w": 0.1, "h": 0.1},
+        {"id": far_region, "x": 0.9, "y": 0.9, "w": 0.1, "h": 0.1},
+    ])
+    seed_zone_with_areas(app, "North", [
+        {"id": gap_id, "name": "Peppers", "region_id": gap_region},
+        {"id": near_id, "name": "Tomatoes", "region_id": near_region,
+         "target_conditions": {"temperature": {"min": 18, "max": 26}}},
+        {"id": far_id, "name": "Cucumbers", "region_id": far_region},
+    ])
+    near_sensor = activate_sensor(app, near_id, name="Sensor Near")
+    activate_sensor(app, far_id, name="Sensor Far")
+    seed_reading(app, near_sensor, NOW - timedelta(minutes=5), temperature=22.0, humidity=55.0)
+
+    with app.app_context():
+        [candidate] = sensor_placement_candidates()
+
+    assert candidate["area_id"] == gap_id
+    assert candidate["region_assigned"] is True
+    assert [n["area_id"] for n in candidate["neighbors"]] == [near_id, far_id]
+    assert candidate["neighbors"][0]["target_conditions"] == {"temperature": {"min": 18, "max": 26}}
+    assert candidate["neighbors"][0]["current_reading"] == {"temperature": 22.0, "humidity": 55.0}
+    assert candidate["neighbors"][1]["current_reading"] == {"temperature": None, "humidity": None}
