@@ -5,7 +5,7 @@
 #   This script connects to Mosquitto, listens for those readings, pulls out the values we
 #   care about, normalizes values, builds a payload, and posts to backend api to handle
 
-from config import MQTT_HOST, MQTT_PORT, BACKEND_URL
+from config import MQTT_HOST, MQTT_PORT, BACKEND_URL, GATEWAY_API_TOKEN
 import json
 from datetime import datetime, timezone       
 import paho.mqtt.client as mqtt             # type: ignore
@@ -44,7 +44,12 @@ def post_reading(reading):
         return
     
     try:
-        response = requests.post(f"{BACKEND_URL}/api/v1/sensor_data", json=payload, timeout=REQUEST_TIMEOUT)
+        response = requests.post(
+            f"{BACKEND_URL}/api/v1/sensor_data",
+            json=payload,
+            headers={"Authorization": f"Bearer {GATEWAY_API_TOKEN}"},
+            timeout=REQUEST_TIMEOUT,
+        )
     except requests.RequestException as e:
         logger.error("POST to backend failed: %s", e)
         return

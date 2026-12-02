@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, current_app, jsonify, request
 from pymongo.errors import PyMongoError
+from app.auth import require_service_token
 from app.repositories.alerts import alerts as alert_repository
 from app.repositories.sensor_data import sensor_data as sensor_data_repository
 from app.repositories.sensors import sensors as sensor_repository
@@ -44,6 +45,7 @@ def latest_sensor_data(sensor_id):
     return jsonify({"sensor_data": reading})
     
 @sensor_data.post("")
+@require_service_token
 def create_sensor_data():
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
