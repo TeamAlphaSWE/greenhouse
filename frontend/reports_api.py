@@ -5,11 +5,12 @@ from api_client import BACKEND_URL, TIMEOUT_SECONDS
 from units import temperature_unit
 
 """Takes date (start & end range) and zone/sensor as input and grab data using respective filter options"""
-def print_report(start = None, end = None, zone = None, sensor = None):
+def print_report(start = None, end = None, zone = None, sensor = None, include_ai_summary = True):
     data = {
         "start": start.isoformat() if start else None,
         "end": end.isoformat() if end else None,
         "temperature_unit": temperature_unit(),
+        "include_ai_summary": include_ai_summary,
     }
 
     """select depending on what user selected in zone/sensor filter"""

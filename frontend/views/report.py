@@ -67,11 +67,18 @@ def update_dashboard():
         sensor = None if sensor_id == "All" else next(s for s in sensors if s["id"] == sensor_id)
 
     # ---------------------- ADD BUTTON THAT GENERATES REPORT --------------------------
+    include_ai_summary = st.checkbox(
+        "Include AI summary", value=True, key="report_include_ai_summary",
+        help="Including it may slow down report generation.",
+    )
     if st.button("Generate Report"):
         with st.spinner("Generating your report, please wait..."):
             try:
-                report_data = print_report(start=start, end=end, zone=zone, sensor=sensor)
+                report_data = print_report(start=start, end=end, zone=zone, sensor=sensor,
+                                           include_ai_summary=include_ai_summary)
                 st.success("Your report has been generated!")
+                if include_ai_summary:
+                    st.markdown(f"**AI summary:** {report_data.get('ai_summary') or 'AI summary could not be generated.'}")
                 st.json(report_data)
             except Exception as e:
                 st.error("There was an issue generating your requested report...")
