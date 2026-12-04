@@ -116,6 +116,10 @@ def generate_report():
     if temperature_unit not in VALID_UNITS:
         return jsonify({"error": "temperature_unit must be '°C' or '°F'"}), 400
 
+    include_ai_summary = data.get("include_ai_summary", True)
+    if not isinstance(include_ai_summary, bool):
+        return jsonify({"error": "include_ai_summary must be a boolean"}), 400
+
     time_filter = {"$gte": start_dt, "$lte": end_dt}
     period = {"start": start, "end": end}
 
@@ -136,7 +140,7 @@ def generate_report():
             )
             ai_summary = _generate_summary(
                 {"period": period, "area": area, **result}, alert_details, bool(result["report"]), temperature_unit
-            )
+            ) if include_ai_summary else None
             return jsonify({
                 "period": period,
                 "area": area,
@@ -154,7 +158,7 @@ def generate_report():
             )
             ai_summary = _generate_summary(
                 {"period": period, "area": area, **result}, alert_details, bool(result["report"]), temperature_unit
-            )
+            ) if include_ai_summary else None
             return jsonify({
                 "period": period,
                 "area": area,
@@ -182,7 +186,7 @@ def generate_report():
 
         ai_summary = _generate_summary(
             {"period": period, "zones": breakdown}, all_alert_details, has_data, temperature_unit
-        )
+        ) if include_ai_summary else None
         return jsonify({
             "period": period,
             "zones": breakdown,

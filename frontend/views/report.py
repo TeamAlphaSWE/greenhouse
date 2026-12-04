@@ -77,6 +77,20 @@ st.markdown(f"""
     color: {TEXT};
     padding-top: 0.6rem;
 }}
+.report-ai-summary {{
+    margin-top: 12px;
+    color: {TEXT};
+}}
+.st-key-report_actions {{
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 1rem 1.5rem;
+}}
+.st-key-report_actions > .stElementContainer:last-child {{
+    margin-left: auto;
+}}
 </style>
 """, unsafe_allow_html=True)
 
@@ -84,6 +98,7 @@ RANGES = {"24 hours": 1, "7 days": 7, "30 days": 30}
 ALL = "All"
 NO_DATA = "No data for this time range can be reported, please choose another time to report on."
 NO_READINGS = "No readings in this period."
+AI_SUMMARY_UNAVAILABLE = "AI summary could not be generated."
 ALL_HISTORY_START = datetime(2000, 1, 1, tzinfo=timezone.utc)
 
 
@@ -92,7 +107,7 @@ def stats_in_unit(stats, unit):
     return {key: to_display(stats.get(key), unit) for key in ("avg", "min", "max")}
 
 
-def make_block(name, result, unit):
+def make_block(name, result, unit, include_ai_summary):
     report = result.get("report") or {}
     return {
         "name": name,
@@ -100,26 +115,38 @@ def make_block(name, result, unit):
         "temperature": stats_in_unit(report.get("temperature"), unit),
         "humidity": stats_in_unit(report.get("humidity"), None),
         "message": result.get("message"),
+        "ai_summary": result.get("ai_summary") if include_ai_summary else None,
+        "show_ai_summary": include_ai_summary,
     }
 
 
-def build_blocks(filter_by, choice, zones, sensors, start, end, unit):
+def build_blocks(filter_by, choice, zones, sensors, start, end, unit, include_ai_summary):
+    """Returns (blocks, overall_ai_summary). Only the all-zones breakdown
+    produces one summary for the whole report instead of one per block."""
     zone_names = {z["id"]: z.get("name") or z["id"] for z in zones}
     sensor_names = {s["id"]: s.get("name") or s["hardware_id"] for s in sensors}
     if filter_by == "Zone" and choice != ALL:
-        return [make_block(zone_names[choice], print_report(start=start, end=end, zone=choice), unit)]
+        result = print_report(start=start, end=end, zone=choice, include_ai_summary=include_ai_summary)
+        return [make_block(zone_names[choice], result, unit, include_ai_summary)], None
     if filter_by == "Sensor" and choice != ALL:
-        return [make_block(sensor_names[choice], print_report(start=start, end=end, sensor=choice), unit)]
+        result = print_report(start=start, end=end, sensor=choice, include_ai_summary=include_ai_summary)
+        return [make_block(sensor_names[choice], result, unit, include_ai_summary)], None
     if filter_by == "Sensor":
-        return [
-            make_block(sensor_names[s["id"]], print_report(start=start, end=end, sensor=s["id"]), unit)
+        blocks = [
+            make_block(
+                sensor_names[s["id"]],
+                print_report(start=start, end=end, sensor=s["id"], include_ai_summary=include_ai_summary),
+                unit, include_ai_summary,
+            )
             for s in sensors if s.get("status") != "pending"
         ]
-    data = print_report(start=start, end=end)
-    return [
-        make_block(z.get("zone_name") or zone_names.get(z.get("zone"), z.get("zone")), z, unit)
+        return blocks, None
+    data = print_report(start=start, end=end, include_ai_summary=include_ai_summary)
+    blocks = [
+        make_block(z.get("zone_name") or zone_names.get(z.get("zone"), z.get("zone")), z, unit, False)
         for z in data.get("zones", [])
     ]
+    return blocks, (data.get("ai_summary") if include_ai_summary else None)
 
 
 def show_number(value):
@@ -175,13 +202,16 @@ def card_html(block, unit):
     head = f"<div class='report-card-head'><span class='report-card-name'>{html.escape(str(block['name']))}</span>{badge}</div>"
     if block["message"]:
         return head + f"<div class='report-empty'>{NO_READINGS}</div>"
-    return head + (
+    body = (
         "<div class='report-stats'>"
         + stat_html("Temperature", block["temperature"], unit)
         + stat_html("Humidity", block["humidity"], "%")
         + "</div>"
     )
-
+    if block["show_ai_summary"]:
+        summary = html.escape(block["ai_summary"] or AI_SUMMARY_UNAVAILABLE)
+        body += f"<div class='report-ai-summary'><strong>AI summary:</strong> {summary}</div>"
+    return head + body
 
 def show_filters(zones, sensors):
     with st.container(key="report_filters"):
@@ -209,22 +239,27 @@ def show_filters(zones, sensors):
             start = datetime.combine(first, time.min, tzinfo=tz).astimezone(timezone.utc)
             end = datetime.combine(last + timedelta(days=1), time.min, tzinfo=tz).astimezone(timezone.utc)
 
-        col1, col2, col3 = st.columns([1, 1.5, 1.5], vertical_alignment="bottom")
-        filter_by = col1.segmented_control(
-            "Filter by", options=["Zone", "Sensor"], default="Zone",
-            key="report_filter_by", selection_mode="single",
-        ) or "Zone"
-        if filter_by == "Zone":
-            names = {ALL: "All Zones", **{z["id"]: z.get("name") or z["id"] for z in zones}}
-        else:
-            names = {ALL: "All Sensors", **{s["id"]: s.get("name") or s["hardware_id"] for s in sensors}}
-        choice = col2.selectbox(filter_by, options=list(names), format_func=lambda key: names[key],
-                                key=f"report_{filter_by.lower()}")
-        generate = col3.button("Generate Report", type="primary", use_container_width=True)
+        with st.container(key="report_actions"):
+            filter_by = st.segmented_control(
+                "Filter by", options=["Zone", "Sensor"], default="Zone",
+                key="report_filter_by", selection_mode="single",
+            ) or "Zone"
+            if filter_by == "Zone":
+                names = {ALL: "All Zones", **{z["id"]: z.get("name") or z["id"] for z in zones}}
+            else:
+                names = {ALL: "All Sensors", **{s["id"]: s.get("name") or s["hardware_id"] for s in sensors}}
+            choice = st.selectbox(filter_by, options=list(names), format_func=lambda key: names[key],
+                                  key=f"report_{filter_by.lower()}", width=260)
+            include_ai_summary = st.checkbox(
+                "Include AI summary", value=True, key="report_include_ai_summary",
+                help="Including it may slow down report generation.",
+            )
+            generate = st.button("Generate Report", type="primary")
     if not generate:
         return None
     return {"period": period, "start": start, "end": end, "tz": tz,
-            "filter_by": filter_by, "choice": choice, "choice_name": names[choice]}
+            "filter_by": filter_by, "choice": choice, "choice_name": names[choice],
+            "include_ai_summary": include_ai_summary}
 
 
 def show_results(report):
@@ -241,6 +276,8 @@ def show_results(report):
     if all(b["message"] for b in blocks):
         st.info(blocks[0]["message"] or NO_DATA)
         return
+    if report["include_ai_summary"] and not any(b["show_ai_summary"] for b in blocks):
+        st.markdown(f"**AI summary:** {report['ai_summary'] or AI_SUMMARY_UNAVAILABLE}")
     columns = st.columns(2)
     for i, block in enumerate(blocks):
         with columns[i % 2].container(key=f"report_card_{i}"):
@@ -269,8 +306,8 @@ if request:
     unit = temperature_unit()
     with st.spinner("Generating your report, please wait..."):
         try:
-            blocks = build_blocks(request["filter_by"], request["choice"], zones, sensors,
-                                  request["start"], request["end"], unit)
+            blocks, ai_summary = build_blocks(request["filter_by"], request["choice"], zones, sensors,
+                                  request["start"], request["end"], unit, request["include_ai_summary"])
         except (requests.RequestException, ValueError, KeyError):
             st.session_state.pop("report_result", None)
             st.error("There was an issue generating your requested report. Try again in a moment.")
@@ -281,6 +318,8 @@ if request:
                 "choice_name": request["choice_name"],
                 "unit": unit,
                 "blocks": blocks,
+                "include_ai_summary": request["include_ai_summary"],
+                "ai_summary": ai_summary,
             }
 
 if "report_result" in st.session_state:

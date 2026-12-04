@@ -84,6 +84,52 @@ def markdown_text(app):
     return " ".join(m.value for m in app.markdown)
 
 
+def test_ai_summary_checkbox_is_checked_by_default():
+    post = MagicMock(return_value=fake_response(ALL_ZONES))
+    app = run(load(), post)
+
+    assert not app.exception
+    assert app.checkbox(key="report_include_ai_summary").value is True
+    post.assert_not_called()
+
+
+def test_generating_a_report_sends_include_ai_summary_true_by_default():
+    post = MagicMock(return_value=fake_response({**ALL_ZONES, "ai_summary": "All good."}))
+    app = generate(load(), post)
+
+    assert post.call_args.kwargs["json"]["include_ai_summary"] is True
+    assert "All good." in markdown_text(app)
+
+
+def test_unchecking_ai_summary_skips_it_in_the_request_and_shows_no_fallback():
+    post = MagicMock(return_value=fake_response(ALL_ZONES))
+    app = load()
+    run(app, post)
+    app.checkbox(key="report_include_ai_summary").set_value(False)
+    app = generate(app, post)
+
+    assert post.call_args.kwargs["json"]["include_ai_summary"] is False
+    assert "AI summary could not be generated." not in markdown_text(app)
+    assert "AI summary" not in markdown_text(app)
+
+
+def test_failed_ai_summary_shows_fallback_text():
+    post = MagicMock(return_value=fake_response({**ALL_ZONES, "ai_summary": None}))
+    app = generate(load(), post)
+
+    assert "AI summary could not be generated." in markdown_text(app)
+
+
+def test_single_zone_shows_its_ai_summary():
+    post = MagicMock(return_value=fake_response({"report": STATS, "alerts": 1, "ai_summary": "Stable all period."}))
+    app = load()
+    run(app, post)
+    app.selectbox(key="report_zone").set_value("z2")
+    app = generate(app, post)
+
+    assert "Stable all period." in markdown_text(app)
+
+
 def test_page_shows_filters_and_no_raw_json_before_generating():
     post = MagicMock(return_value=fake_response(ALL_ZONES))
     app = run(load(), post)
