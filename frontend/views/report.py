@@ -81,6 +81,16 @@ st.markdown(f"""
     margin-top: 12px;
     color: {TEXT};
 }}
+.st-key-report_actions {{
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 1rem 1.5rem;
+}}
+.st-key-report_actions > .stElementContainer:last-child {{
+    margin-left: auto;
+}}
 </style>
 """, unsafe_allow_html=True)
 
@@ -229,22 +239,22 @@ def show_filters(zones, sensors):
             start = datetime.combine(first, time.min, tzinfo=tz).astimezone(timezone.utc)
             end = datetime.combine(last + timedelta(days=1), time.min, tzinfo=tz).astimezone(timezone.utc)
 
-        col1, col2, col3 = st.columns([1, 1.5, 1.5], vertical_alignment="bottom")
-        filter_by = col1.segmented_control(
-            "Filter by", options=["Zone", "Sensor"], default="Zone",
-            key="report_filter_by", selection_mode="single",
-        ) or "Zone"
-        if filter_by == "Zone":
-            names = {ALL: "All Zones", **{z["id"]: z.get("name") or z["id"] for z in zones}}
-        else:
-            names = {ALL: "All Sensors", **{s["id"]: s.get("name") or s["hardware_id"] for s in sensors}}
-        choice = col2.selectbox(filter_by, options=list(names), format_func=lambda key: names[key],
-                                key=f"report_{filter_by.lower()}")
-        generate = col3.button("Generate Report", type="primary", use_container_width=True)
-        include_ai_summary = st.checkbox(
-            "Include AI summary", value=True, key="report_include_ai_summary",
-            help="Including it may slow down report generation.",
-        )
+        with st.container(key="report_actions"):
+            filter_by = st.segmented_control(
+                "Filter by", options=["Zone", "Sensor"], default="Zone",
+                key="report_filter_by", selection_mode="single",
+            ) or "Zone"
+            if filter_by == "Zone":
+                names = {ALL: "All Zones", **{z["id"]: z.get("name") or z["id"] for z in zones}}
+            else:
+                names = {ALL: "All Sensors", **{s["id"]: s.get("name") or s["hardware_id"] for s in sensors}}
+            choice = st.selectbox(filter_by, options=list(names), format_func=lambda key: names[key],
+                                  key=f"report_{filter_by.lower()}", width=260)
+            include_ai_summary = st.checkbox(
+                "Include AI summary", value=True, key="report_include_ai_summary",
+                help="Including it may slow down report generation.",
+            )
+            generate = st.button("Generate Report", type="primary")
     if not generate:
         return None
     return {"period": period, "start": start, "end": end, "tz": tz,
