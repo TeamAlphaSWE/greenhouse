@@ -1,9 +1,14 @@
-import pandas as pd
-import streamlit as st
-from sensor_api import get_sensors, get_zones
-from reports_api import print_report
-from theme import page_header
+import html
 from datetime import datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+import pandas as pd
+import requests
+import streamlit as st
+from reports_api import print_report
+from sensor_api import get_sensors, get_zones
+from theme import CREAM, DARK_GREEN, LIGHT_GREEN, TEXT, page_header
+from units import fmt, temperature_unit, to_display, viewer_timezone
 
 st.set_page_config(
     page_title="Report | Greenhouse",
@@ -11,69 +16,272 @@ st.set_page_config(
     layout="wide"
 )
 
-#---------------NOT FINISHED-------------#
 page_header("Report", "Get more detailed insight to the Greenhouse info")
+
+st.markdown(f"""
+<style>
+.st-key-report_filters,
+.st-key-report_export,
+[class*="st-key-report_card_"] {{
+    background: {CREAM};
+    border: 1px solid {LIGHT_GREEN};
+    border-radius: 16px;
+    padding: 1.25rem 1.5rem;
+}}
+.report-card-head {{
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+}}
+.report-card-name {{
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: {TEXT};
+}}
+.report-badge {{
+    padding: 2px 10px;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    white-space: nowrap;
+    background: #d9f4df;
+    color: #284a30;
+}}
+.report-badge--alert {{
+    background: #fff3cd;
+    color: #664d03;
+}}
+.report-stats {{
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}}
+.report-stat-label {{
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: {TEXT};
+}}
+.report-stat-value {{
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: {DARK_GREEN};
+}}
+.report-stat-unit, .report-stat-range, .report-empty {{
+    color: {TEXT};
+}}
+.report-period {{
+    text-align: right;
+    color: {TEXT};
+    padding-top: 0.6rem;
+}}
+</style>
+""", unsafe_allow_html=True)
+
 RANGES = {"24 hours": 1, "7 days": 7, "30 days": 30}
-zones = get_zones()
-sensors = get_sensors()
+ALL = "All"
+NO_DATA = "No data for this time range can be reported, please choose another time to report on."
+NO_READINGS = "No readings in this period."
+ALL_HISTORY_START = datetime(2000, 1, 1, tzinfo=timezone.utc)
 
-def update_dashboard():
 
-    period = st.selectbox("Please select time range to report", [*RANGES, "All history", "Custom"],
-        index=1, key="trend_range")
-    now = datetime.now(timezone.utc)
-    start = end = None
-    if period in RANGES:
-        start, end = now - timedelta(days=RANGES[period]), now
-    elif period == "All history":
-        start = end = None
-    elif period == "Custom":
-        selected_dates = st.date_input(
-            "Start and end dates (UTC)",
-            value=(now.date() - timedelta(days=7), now.date()),
-            key="trend_dates", format="YYYY-MM-DD")
-        if not isinstance(selected_dates, (tuple, list)) or len(selected_dates) != 2:
-            st.info("Select both a start date and an end date.")
-            return
-        first, last = selected_dates
-        if first > last:
-            st.error("The end date must be on or after the start date.")
-            return
-        start = datetime.combine(first, time.min, tzinfo=timezone.utc)
-        end = datetime.combine(last + timedelta(days=1), time.min, tzinfo=timezone.utc)
-    filter_options = st.selectbox(
-        "Filter with Zone or Sensor?",
-        options = ["Zones", "Sensors"]
+def stats_in_unit(stats, unit):
+    stats = stats or {}
+    return {key: to_display(stats.get(key), unit) for key in ("avg", "min", "max")}
+
+
+def make_block(name, result, unit):
+    report = result.get("report") or {}
+    return {
+        "name": name,
+        "alerts": result.get("alerts", 0),
+        "temperature": stats_in_unit(report.get("temperature"), unit),
+        "humidity": stats_in_unit(report.get("humidity"), None),
+        "message": result.get("message"),
+    }
+
+
+def build_blocks(filter_by, choice, zones, sensors, start, end, unit):
+    zone_names = {z["id"]: z.get("name") or z["id"] for z in zones}
+    sensor_names = {s["id"]: s.get("name") or s["hardware_id"] for s in sensors}
+    if filter_by == "Zone" and choice != ALL:
+        return [make_block(zone_names[choice], print_report(start=start, end=end, zone=choice), unit)]
+    if filter_by == "Sensor" and choice != ALL:
+        return [make_block(sensor_names[choice], print_report(start=start, end=end, sensor=choice), unit)]
+    if filter_by == "Sensor":
+        return [
+            make_block(sensor_names[s["id"]], print_report(start=start, end=end, sensor=s["id"]), unit)
+            for s in sensors if s.get("status") != "pending"
+        ]
+    data = print_report(start=start, end=end)
+    return [
+        make_block(z.get("zone_name") or zone_names.get(z.get("zone"), z.get("zone")), z, unit)
+        for z in data.get("zones", [])
+    ]
+
+
+def show_number(value):
+    return "—" if value is None else fmt(value)
+
+
+def report_frame(report):
+    unit = report["unit"]
+    return pd.DataFrame([{
+        "Period": report["period"],
+        report["filter_by"]: b["name"],
+        "Alerts": b["alerts"],
+        f"Temperature avg ({unit})": b["temperature"]["avg"],
+        f"Temperature min ({unit})": b["temperature"]["min"],
+        f"Temperature max ({unit})": b["temperature"]["max"],
+        "Humidity avg (%)": b["humidity"]["avg"],
+        "Humidity min (%)": b["humidity"]["min"],
+        "Humidity max (%)": b["humidity"]["max"],
+        "Note": NO_READINGS if b["message"] else "",
+    } for b in report["blocks"]])
+
+
+def report_csv(report):
+    return report_frame(report).to_csv(index=False, float_format="%.1f").encode("utf-8")
+
+
+def period_label(period, start, end, tz):
+    if period == "All history":
+        return "All history"
+    first = start.astimezone(tz).date()
+    last = (end - timedelta(microseconds=1)).astimezone(tz).date() if period == "Custom" else end.astimezone(tz).date()
+    return f"{first:%b %d, %Y} – {last:%b %d, %Y}"
+
+
+def stat_html(label, stats, unit):
+    if stats["avg"] is None:
+        return (f"<div><div class='report-stat-label'>{label}</div>"
+                f"<div class='report-empty'>No readings</div></div>")
+    return (
+        f"<div><div class='report-stat-label'>{label}</div>"
+        f"<div><span class='report-stat-value'>{show_number(stats['avg'])}</span> "
+        f"<span class='report-stat-unit'>{unit} avg</span></div>"
+        f"<div class='report-stat-range'>{show_number(stats['min'])} – {show_number(stats['max'])} {unit}</div></div>"
     )
 
-    zone = None
-    sensor = None
-    if filter_options == "Zones":
-        zone_options = {"All": "All", **{z["id"]: z.get("name") or z["status"] for z in zones}}
-        zone_id = st.selectbox(
-            "Choose a zone or select all to see all zones.",
-            options = list(zone_options),
-            format_func = lambda name: zone_options[name],
-        )
-        zone = None if zone_id == "All" else next(z for z in zones if z["id"] == zone_id)
 
+def card_html(block, unit):
+    alerts = block["alerts"]
+    if alerts:
+        badge = f"<span class='report-badge report-badge--alert'>⚠ {alerts} alert{'s' if alerts != 1 else ''}</span>"
     else:
-        sensor_options = {"All": "All", **{s["id"]: s.get("name") or s["hardware_id"] for s in sensors}}
-        sensor_id = st.selectbox(
-            "Choose a sensor or select all to see all sensors.",
-            options = list(sensor_options),
-            format_func = lambda sid: sensor_options[sid],
-        )
-        sensor = None if sensor_id == "All" else next(s for s in sensors if s["id"] == sensor_id)
+        badge = "<span class='report-badge'>✓ No alerts</span>"
+    head = f"<div class='report-card-head'><span class='report-card-name'>{html.escape(str(block['name']))}</span>{badge}</div>"
+    if block["message"]:
+        return head + f"<div class='report-empty'>{NO_READINGS}</div>"
+    return head + (
+        "<div class='report-stats'>"
+        + stat_html("Temperature", block["temperature"], unit)
+        + stat_html("Humidity", block["humidity"], "%")
+        + "</div>"
+    )
 
-    # ---------------------- ADD BUTTON THAT GENERATES REPORT --------------------------
-    if st.button("Generate Report"):
-        with st.spinner("Generating your report, please wait..."):
-            try:
-                report_data = print_report(start=start, end=end, zone=zone, sensor=sensor)
-                st.success("Your report has been generated!")
-                st.json(report_data)
-            except Exception as e:
-                st.error("There was an issue generating your requested report...")
-                st.exception(e)
-update_dashboard()
+
+def show_filters(zones, sensors):
+    with st.container(key="report_filters"):
+        period = st.segmented_control(
+            "Time range", options=[*RANGES, "All history", "Custom"],
+            default="7 days", key="report_range", selection_mode="single",
+        ) or "7 days"
+        tz = ZoneInfo(viewer_timezone())
+        now = datetime.now(timezone.utc)
+        if period in RANGES:
+            start, end = now - timedelta(days=RANGES[period]), now
+        elif period == "All history":
+            start, end = ALL_HISTORY_START, now
+        else:
+            today = now.astimezone(tz).date()
+            dates = st.date_input("Start and end dates", value=(today - timedelta(days=7), today),
+                                  key="report_dates", format="YYYY-MM-DD")
+            if not isinstance(dates, (tuple, list)) or len(dates) != 2:
+                st.info("Select both a start date and an end date.")
+                return None
+            first, last = dates
+            if first > last:
+                st.error("The end date must be on or after the start date.")
+                return None
+            start = datetime.combine(first, time.min, tzinfo=tz).astimezone(timezone.utc)
+            end = datetime.combine(last + timedelta(days=1), time.min, tzinfo=tz).astimezone(timezone.utc)
+
+        col1, col2, col3 = st.columns([1, 1.5, 1.5], vertical_alignment="bottom")
+        filter_by = col1.segmented_control(
+            "Filter by", options=["Zone", "Sensor"], default="Zone",
+            key="report_filter_by", selection_mode="single",
+        ) or "Zone"
+        if filter_by == "Zone":
+            names = {ALL: "All Zones", **{z["id"]: z.get("name") or z["id"] for z in zones}}
+        else:
+            names = {ALL: "All Sensors", **{s["id"]: s.get("name") or s["hardware_id"] for s in sensors}}
+        choice = col2.selectbox(filter_by, options=list(names), format_func=lambda key: names[key],
+                                key=f"report_{filter_by.lower()}")
+        generate = col3.button("Generate Report", type="primary", use_container_width=True)
+    if not generate:
+        return None
+    return {"period": period, "start": start, "end": end, "tz": tz,
+            "filter_by": filter_by, "choice": choice, "choice_name": names[choice]}
+
+
+def show_results(report):
+    head = st.columns([1, 1])
+    head[0].subheader("Report results")
+    head[1].markdown(
+        f"<div class='report-period'>{html.escape(report['period'])} · {html.escape(report['choice_name'])}</div>",
+        unsafe_allow_html=True,
+    )
+    blocks = report["blocks"]
+    if not blocks:
+        st.info(f"There are no {report['filter_by'].lower()}s to report on yet.")
+        return
+    if all(b["message"] for b in blocks):
+        st.info(blocks[0]["message"] or NO_DATA)
+        return
+    columns = st.columns(2)
+    for i, block in enumerate(blocks):
+        with columns[i % 2].container(key=f"report_card_{i}"):
+            st.markdown(card_html(block, report["unit"]), unsafe_allow_html=True)
+
+    with st.container(key="report_export"):
+        text, button = st.columns([3, 1], vertical_alignment="center")
+        text.markdown("**Export this report**")
+        text.caption("Includes the data shown above")
+        button.download_button(
+            "Export CSV", data=report_csv(report),
+            file_name=f"greenhouse-report-{datetime.now():%Y-%m-%d}.csv",
+            mime="text/csv", use_container_width=True,
+        )
+
+
+try:
+    zones = get_zones()
+    sensors = get_sensors()
+except requests.RequestException:
+    st.error("Could not reach the backend. Try again in a moment.")
+    st.stop()
+
+request = show_filters(zones, sensors)
+if request:
+    unit = temperature_unit()
+    with st.spinner("Generating your report, please wait..."):
+        try:
+            blocks = build_blocks(request["filter_by"], request["choice"], zones, sensors,
+                                  request["start"], request["end"], unit)
+        except (requests.RequestException, ValueError, KeyError):
+            st.session_state.pop("report_result", None)
+            st.error("There was an issue generating your requested report. Try again in a moment.")
+        else:
+            st.session_state["report_result"] = {
+                "period": period_label(request["period"], request["start"], request["end"], request["tz"]),
+                "filter_by": request["filter_by"],
+                "choice_name": request["choice_name"],
+                "unit": unit,
+                "blocks": blocks,
+            }
+
+if "report_result" in st.session_state:
+    show_results(st.session_state["report_result"])
