@@ -111,6 +111,7 @@ def test_all_zones_report_shows_a_card_per_zone():
     body = post.call_args.kwargs["json"]
     assert "zone" not in body and "sensor" not in body
     assert post.call_args.kwargs["headers"] == {"Authorization": "Bearer abc"}
+    assert post.call_args.kwargs["timeout"] == 120
 
 
 def test_report_uses_the_chosen_temperature_unit():
