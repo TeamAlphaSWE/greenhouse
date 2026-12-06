@@ -231,3 +231,61 @@ def test_ai_provider_failure_still_returns_report_with_no_summary(app, client, m
     assert response.status_code == 200
     assert body["report"]["temperature"]["avg"] == 22.0
     assert body["ai_summary"] is None
+
+
+def test_include_ai_summary_must_be_boolean(client):
+    response = client.post("/api/v1/report", json={
+        "start": START, "end": END, "include_ai_summary": "yes",
+    })
+
+    assert response.status_code == 400
+    assert response.get_json() == {"error": "include_ai_summary must be a boolean"}
+
+
+def test_include_ai_summary_false_skips_ai_call_for_sensor(app, client, monkeypatch):
+    service = mock_ai_service(app, monkeypatch)
+    zone_id = make_zone(app)
+    sensor_id = make_sensor(app, zone_id)
+    make_reading(app, sensor_id, temperature=30.0)
+    make_alert(app, sensor_id, zone_id)
+
+    response = client.post("/api/v1/report", json={
+        "start": START, "end": END, "sensor": str(sensor_id), "include_ai_summary": False,
+    })
+    body = response.get_json()
+
+    assert response.status_code == 200
+    assert body["report"]["temperature"]["avg"] == 30.0
+    assert body["alerts"] == 1
+    assert body["ai_summary"] is None
+    service.invoke.assert_not_called()
+
+
+def test_include_ai_summary_false_skips_ai_call_for_zone(app, client, monkeypatch):
+    service = mock_ai_service(app, monkeypatch)
+    zone_id = make_zone(app)
+    sensor_id = make_sensor(app, zone_id)
+    make_reading(app, sensor_id, temperature=22.0)
+
+    response = client.post("/api/v1/report", json={
+        "start": START, "end": END, "zone": str(zone_id), "include_ai_summary": False,
+    })
+
+    assert response.status_code == 200
+    service.invoke.assert_not_called()
+
+
+def test_include_ai_summary_false_skips_ai_call_for_all_zones_breakdown(app, client, monkeypatch):
+    service = mock_ai_service(app, monkeypatch)
+    zone_id = make_zone(app)
+    sensor_id = make_sensor(app, zone_id)
+    make_reading(app, sensor_id, temperature=22.0)
+
+    response = client.post("/api/v1/report", json={
+        "start": START, "end": END, "include_ai_summary": False,
+    })
+    body = response.get_json()
+
+    assert response.status_code == 200
+    assert body["ai_summary"] is None
+    service.invoke.assert_not_called()
