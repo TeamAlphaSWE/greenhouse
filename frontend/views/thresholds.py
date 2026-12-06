@@ -31,38 +31,54 @@ def user_print_thresholds():
             st.write(f"**Min:** {humidity.get("min", "null")}")
             st.write("--------------------")
 
+def admin_viewing_thresholds(container):
+    with container.container():
+        user_print_thresholds()
+        if st.button("Return to Edit Thresholds", type="primary"):
+            st.rerun()
+
 # ---------------- What the admin will see since they can customize temperature/humidity limits ----------- #
 def admin_print_thresholds():
-    zone_options = {z["id"]: z.get("name") or z.get("status") for z in zones}
-    zone_id = st.selectbox(
-        "Choose zone to modify its temperature and humidity thresholds.",
-        options = list(zone_options),
-        format_func = lambda name: zone_options[name]
-    )
-    zone = next(z for z in zones if z["id"] == zone_id)
-    areas = zone.get("areas", [])
-    temp_area = areas[0]
-    area_id = temp_area.get("id")
-    target = temp_area.get("target_conditions", {})
+    edit_form = st.empty()
+    with edit_form.container():
+        zone_options = {z["id"]: z.get("name") or z.get("status") for z in zones}
+        zone_id = st.selectbox(
+            "Choose zone to modify its temperature and humidity thresholds.",
+            options = list(zone_options),
+            format_func = lambda name: zone_options[name]
+        )
+        zone = next(z for z in zones if z["id"] == zone_id)
+        areas = zone.get("areas", [])
+        temp_area = areas[0]
+        area_id = temp_area.get("id")
+        target = temp_area.get("target_conditions", {})
 
-    # ----------- obtain temp and humidity seperately here ----------- #
-    temperature = target.get("temperature", {})
-    humidity = target.get("humidity", {})
+        # ----------- obtain temp and humidity seperately here ----------- #
+        temperature = target.get("temperature", {})
+        humidity = target.get("humidity", {})
 
-    st.subheader("\U0001F321 Temperature")
-    max_temp = st.number_input(f"**Current Max:**  {temperature.get('max', '0')}", value=temperature.get('max', 'null'), step=5)
-    min_temp = st.number_input(f"**Current Min:** {temperature.get('min', '0')}", value=temperature.get('min', 'null'), step=5)
-    st.subheader("\U0001F4A7 Humidity")
-    max_humid = st.number_input(f"**Current Max:**  {humidity.get('max', '0')}", value=humidity.get('max', 'null'), step=5)
-    min_humid = st.number_input(f"**Current Min:** {humidity.get('min', '0')}", value=humidity.get('min', 'null'), step=5)
+        st.subheader("\U0001F321 Temperature")
+        max_temp = st.number_input(f"**Current Max:**  {temperature.get('max', '0')}", value=temperature.get('max', 'null'), step=5)
+        min_temp = st.number_input(f"**Current Min:** {temperature.get('min', '0')}", value=temperature.get('min', 'null'), step=5)
+        st.subheader("\U0001F4A7 Humidity")
+        max_humid = st.number_input(f"**Current Max:**  {humidity.get('max', '0')}", value=humidity.get('max', 'null'), step=5)
+        min_humid = st.number_input(f"**Current Min:** {humidity.get('min', '0')}", value=humidity.get('min', 'null'), step=5)
 
-    adjustments = {
-        "temperature" : {"min" : min_temp, "max" : max_temp},
-        "humidity" : {"min" : min_humid, "max" : max_humid}
-    }
+        adjustments = {
+            "temperature" : {"min" : min_temp, "max" : max_temp},
+            "humidity" : {"min" : min_humid, "max" : max_humid}
+        }
 
-    if st.button("Apply changes", type="primary"):
-        update_thresholds(area_id, adjustments)
+        # ---------- Confirm whether thresholds updated or not, when page is reloaded numbers change -----------
+        if st.button("Apply Changes", type="primary"):
+            if(update_thresholds(area_id, adjustments)):
+                st.write("Updating thresholds successful!")
+            else:
+                st.write("Unable to update thresholds, please try again later.")
+        if st.button("View Thresholds", type="primary"):
+            admin_viewing_thresholds(edit_form)
+        
+
 # --------- This checks username and if it is an admin account they see admin page otherwise just a viewing thresholds page for regular users
 admin = is_admin()
 if admin is True:
