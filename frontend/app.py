@@ -2,6 +2,7 @@ import streamlit as st
 import requests        # for making HTTP requests to the Flask local server
 from settings_api import get_settings, DEFAULT_SETTINGS
 from user_api import get_current_user
+from theme import CREAM, DARK_GREEN
 # Pandas and Numpy are a packaged deal since Pandas relies on Numpy for numerical operations!!
 # lets work on a dashboard!
 login = st.Page("login.py", title="Login")
@@ -9,6 +10,7 @@ login = st.Page("login.py", title="Login")
 landing=st.Page("views/landing.py", title="Home", default=True)
 sensors_page=st.Page("views/sensors.py", title="Sensors")
 alert=st.Page("views/alert.py", title="Alert")
+report=st.Page("views/report.py", title="Report")
 ask=st.Page("views/ask.py", title="Ask Sprout 🌱")
 settings=st.Page("views/settings.py", title="Settings")
 credits=st.Page("views/credits.py", title="Credits")
@@ -21,7 +23,7 @@ if not st.session_state.get("logged_in", False):
         position="hidden"
     )
 else:
-    visible_pages = [landing, sensors_page, zones, alert, ask, settings, credits]
+    visible_pages = [landing, sensors_page, zones, alert, report, ask, settings, credits]
     nav = st.navigation(
         [*visible_pages, change_password],
         position="hidden"
@@ -29,10 +31,30 @@ else:
     with st.sidebar:
         for page in visible_pages:
             st.markdown(
-                '<style>[data-testid="stPageLink"] *{color:#fffdf4 !important;}</style>',
+                f'<style>[data-testid="stPageLink"] *{{color:{CREAM} !important;}}</style>',
                 unsafe_allow_html=True,
             )        
             st.page_link(page)
+        st.markdown(f"""
+        <style>
+        .st-key-logout button {{
+            background:transparent !important;
+            border:1px solid {CREAM} !important;
+        }}
+        .st-key-logout button, .st-key-logout button * {{
+            color:{CREAM} !important;
+        }}
+        .st-key-logout button:hover {{
+            background:{CREAM} !important;
+        }}
+        .st-key-logout button:hover * {{
+            color:{DARK_GREEN} !important;
+        }}
+        </style>
+        """, unsafe_allow_html=True)
+        if st.button("Log out", key="logout"):
+            st.session_state.clear()
+            st.rerun()
             
     if "settings" not in st.session_state:
         try:

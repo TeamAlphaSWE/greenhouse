@@ -5,6 +5,7 @@ import streamlit as st
 import requests
 
 from api_client import BACKEND_URL, TIMEOUT_SECONDS
+from theme import LIGHT_GREEN, TEXT
 
 st.set_page_config(
     page_title="Greenhouse Dashboard Login",
@@ -191,6 +192,20 @@ st.markdown(
     [data-testid="stTextInput"] input {{
         padding: 0 16px !important;
         font-size: 16px;
+        color: {TEXT} !important;
+        -webkit-text-fill-color: {TEXT} !important;
+        caret-color: {TEXT};
+    }}
+
+    [data-testid="stTextInputRootElement"],
+    [data-testid="stTextInputRootElement"] > div,
+    [data-testid="stTextInputRootElement"] button {{
+        background: {LIGHT_GREEN} !important;
+        border-color: {LIGHT_GREEN} !important;
+    }}
+
+    [data-testid="stTextInputRootElement"] button svg {{
+        color: {TEXT} !important;
     }}
 
     .stFormSubmitButton,

@@ -55,6 +55,7 @@ def test_question_is_sent_with_empty_history_and_response_is_rendered():
     assert sent == {
         "message": "tell me about humidity",
         "history": [],
+        "temperature_unit": "°C",
     }
     bubbles = app.chat_message
     assert bubbles[-2].name == "user"
@@ -76,6 +77,7 @@ def test_followup_question_includes_prior_turns_in_history():
             {"role": "user", "content": "first question"},
             {"role": "assistant", "content": "first answer"},
         ],
+        "temperature_unit": "°C",
     }
 
 

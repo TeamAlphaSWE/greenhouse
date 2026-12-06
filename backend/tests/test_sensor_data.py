@@ -4,11 +4,14 @@ from bson import ObjectId
 from pymongo.errors import PyMongoError
 import pytest
 
+from app.auth import issue_token
 from app.db import get_collection
 from app.repositories.sensor_data import sensor_data
 from app.repositories.sensors import sensors
 from app.repositories.users import users
 from app.repositories.zones import zones
+
+GATEWAY_HEADERS = {"Authorization": "Bearer test-gateway-token"}
 
 
 def test_list_sensor_data_empty(client):
@@ -87,7 +90,7 @@ def valid_reading(**overrides):
 def test_create_sensor_data_creates_pending_sensor_for_unknown_hardware_id(app, client):
     body = valid_reading()
 
-    response = client.post("/api/v1/sensor_data", json=body)
+    response = client.post("/api/v1/sensor_data", headers=GATEWAY_HEADERS, json=body)
 
     assert response.status_code == 201
     reading_id = response.get_json()["sensor_data"]["id"]
@@ -116,7 +119,7 @@ def test_create_sensor_data_reuses_existing_sensor_for_known_hardware_id(app, cl
             "area_id": ObjectId(),
         })["id"]
 
-    response = client.post("/api/v1/sensor_data", json=body)
+    response = client.post("/api/v1/sensor_data", headers=GATEWAY_HEADERS, json=body)
 
     assert response.status_code == 201
     reading_id = response.get_json()["sensor_data"]["id"]
@@ -133,7 +136,7 @@ def test_create_sensor_data_saves_only_expected_fields(app, client):
     body = valid_reading(extra="ignored")
     body["values"][0]["unit"] = "C"
 
-    response = client.post("/api/v1/sensor_data", json=body)
+    response = client.post("/api/v1/sensor_data", headers=GATEWAY_HEADERS, json=body)
     reading_id = response.get_json()["sensor_data"]["id"]
 
     with app.app_context():
@@ -145,7 +148,7 @@ def test_create_sensor_data_saves_only_expected_fields(app, client):
 
 def test_create_sensor_data_invalid_json_returns_400(client):
     response = client.post(
-        "/api/v1/sensor_data", data="not json", content_type="application/json"
+        "/api/v1/sensor_data", headers=GATEWAY_HEADERS, data="not json", content_type="application/json"
     )
 
     assert response.status_code == 400
@@ -164,7 +167,7 @@ def test_create_sensor_data_invalid_json_returns_400(client):
     valid_reading(values=[{"type": "temperature", "value": True}]),
 ])
 def test_create_sensor_data_validation_returns_400(client, body):
-    response = client.post("/api/v1/sensor_data", json=body)
+    response = client.post("/api/v1/sensor_data", headers=GATEWAY_HEADERS, json=body)
 
     assert response.status_code == 400
     assert "error" in response.get_json()
@@ -176,7 +179,7 @@ def test_create_sensor_data_database_error_returns_500(client, monkeypatch):
 
     monkeypatch.setattr(sensor_data, "create", fail)
 
-    response = client.post("/api/v1/sensor_data", json=valid_reading())
+    response = client.post("/api/v1/sensor_data", headers=GATEWAY_HEADERS, json=valid_reading())
 
     assert response.status_code == 500
     assert response.get_json() == {"error": "Unexpected server error"}
@@ -275,7 +278,7 @@ def test_create_sensor_data_creates_alert_for_out_of_range_value(app, client):
     sensor_id, area_id = _active_sensor_in_area(app, body["hardware_id"])
     body["values"] = [{"type": "temperature", "value": 32.0}]
 
-    response = client.post("/api/v1/sensor_data", json=body)
+    response = client.post("/api/v1/sensor_data", headers=GATEWAY_HEADERS, json=body)
 
     assert response.status_code == 201
 
@@ -296,7 +299,7 @@ def test_create_sensor_data_no_alert_for_in_range_value(app, client):
     sensor_id, _ = _active_sensor_in_area(app, body["hardware_id"])
     body["values"] = [{"type": "temperature", "value": 22.0}]
 
-    response = client.post("/api/v1/sensor_data", json=body)
+    response = client.post("/api/v1/sensor_data", headers=GATEWAY_HEADERS, json=body)
 
     assert response.status_code == 201
 
@@ -311,7 +314,7 @@ def test_create_sensor_data_no_alert_for_type_without_target_conditions(app, cli
     sensor_id, _ = _active_sensor_in_area(app, body["hardware_id"])
     body["values"] = [{"type": "battery", "value": 1.0}]
 
-    response = client.post("/api/v1/sensor_data", json=body)
+    response = client.post("/api/v1/sensor_data", headers=GATEWAY_HEADERS, json=body)
 
     assert response.status_code == 201
 
@@ -325,7 +328,7 @@ def test_create_sensor_data_no_alert_for_pending_sensor(app, client):
     body = valid_reading()
     body["values"] = [{"type": "temperature", "value": 99.0}]
 
-    response = client.post("/api/v1/sensor_data", json=body)
+    response = client.post("/api/v1/sensor_data", headers=GATEWAY_HEADERS, json=body)
 
     assert response.status_code == 201
 
@@ -362,7 +365,7 @@ def test_create_sensor_data_no_alert_for_incomplete_thresholds(app, client):
 
     body["values"] = [{"type": "temperature", "value": 99.0}]
 
-    response = client.post("/api/v1/sensor_data", json=body)
+    response = client.post("/api/v1/sensor_data", headers=GATEWAY_HEADERS, json=body)
 
     assert response.status_code == 201
 
@@ -381,7 +384,7 @@ def test_create_sensor_data_saves_reading_when_alert_check_fails(app, client, mo
     body = valid_reading()
     _active_sensor_in_area(app, body["hardware_id"])
 
-    response = client.post("/api/v1/sensor_data", json=body)
+    response = client.post("/api/v1/sensor_data", headers=GATEWAY_HEADERS, json=body)
 
     assert response.status_code == 201
     assert "id" in response.get_json()["sensor_data"]
@@ -399,7 +402,7 @@ def test_create_sensor_data_no_alert_for_dangling_area_id(app, client):
             "zone_id": ObjectId(),
         })
 
-    response = client.post("/api/v1/sensor_data", json=body)
+    response = client.post("/api/v1/sensor_data", headers=GATEWAY_HEADERS, json=body)
 
     assert response.status_code == 201
 
@@ -412,7 +415,7 @@ def test_create_sensor_data_no_alert_for_dangling_area_id(app, client):
 def test_create_sensor_data_without_timestamp_uses_server_time(app, client):
     before = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
 
-    response = client.post("/api/v1/sensor_data", json=valid_reading())
+    response = client.post("/api/v1/sensor_data", headers=GATEWAY_HEADERS, json=valid_reading())
     reading_id = response.get_json()["sensor_data"]["id"]
 
     with app.app_context():
@@ -426,7 +429,7 @@ def test_create_sensor_data_without_timestamp_uses_server_time(app, client):
 def test_create_sensor_data_with_timestamp_stores_it(app, client):
     body = valid_reading(timestamp="2026-11-02T14:05:00Z")
 
-    response = client.post("/api/v1/sensor_data", json=body)
+    response = client.post("/api/v1/sensor_data", headers=GATEWAY_HEADERS, json=body)
     reading_id = response.get_json()["sensor_data"]["id"]
 
     with app.app_context():
@@ -444,7 +447,7 @@ def test_create_sensor_data_with_timestamp_stores_it(app, client):
     None,
 ])
 def test_create_sensor_data_invalid_timestamp_returns_400(client, timestamp):
-    response = client.post("/api/v1/sensor_data", json=valid_reading(timestamp=timestamp))
+    response = client.post("/api/v1/sensor_data", headers=GATEWAY_HEADERS, json=valid_reading(timestamp=timestamp))
 
     assert response.status_code == 400
     assert response.get_json() == {"error": "timestamp must be a UTC ISO 8601 string"}
@@ -462,7 +465,7 @@ def _post_out_of_range_reading(app, client):
     body = valid_reading()
     sensor_id, _ = _active_sensor_in_area(app, body["hardware_id"])
     body["values"] = [{"type": "temperature", "value": 32.0}]
-    response = client.post("/api/v1/sensor_data", json=body)
+    response = client.post("/api/v1/sensor_data", headers=GATEWAY_HEADERS, json=body)
     with app.app_context():
         alert_count = get_collection("alerts").count_documents({"sensor_id": ObjectId(sensor_id)})
     return response, alert_count
@@ -512,3 +515,44 @@ def test_create_sensor_data_saves_reading_when_preference_check_fails(app, clien
 
     assert response.status_code == 201
     assert alert_count == 0
+
+
+@pytest.mark.parametrize("headers", [
+    {},
+    {"Authorization": "Bearer wrong-token"},
+    {"Authorization": "Bearer "},
+    {"Authorization": "test-gateway-token"},
+    {"Authorization": "Token test-gateway-token"},
+])
+def test_create_sensor_data_without_valid_service_token_returns_401(app, client, headers):
+    response = client.post("/api/v1/sensor_data", headers=headers, json=valid_reading())
+
+    assert response.status_code == 401
+    assert response.get_json() == {"error": "Missing or invalid Authorization header"}
+    with app.app_context():
+        assert get_collection("sensor_data").count_documents({}) == 0
+        assert get_collection("sensors").count_documents({}) == 0
+
+
+def test_create_sensor_data_rejects_a_user_login_token(app, client):
+    with app.app_context():
+        user = users.create({"username": "alice", "password_hash": "x"})
+        token = issue_token(app, user["id"])
+
+    response = client.post("/api/v1/sensor_data", headers={"Authorization": f"Bearer {token}"}, json=valid_reading())
+
+    assert response.status_code == 401
+
+
+def test_create_sensor_data_returns_401_when_no_token_is_configured(client, app):
+    app.config["GATEWAY_API_TOKEN"] = None
+
+    response = client.post("/api/v1/sensor_data", headers=GATEWAY_HEADERS, json=valid_reading())
+
+    assert response.status_code == 401
+
+
+def test_get_sensor_data_does_not_need_the_service_token(client):
+    response = client.get(f"/api/v1/sensor_data/{ObjectId()}")
+
+    assert response.status_code == 200
