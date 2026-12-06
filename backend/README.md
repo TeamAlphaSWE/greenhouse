@@ -86,7 +86,9 @@ Send the returned token as `Authorization: Bearer <token>` on any endpoint that 
 | Method | Path | Body | Response |
 | --- | --- | --- | --- |
 | `GET` | `/api/v1/sensor_data/<sensor_id>` | | `200` list of readings, `400` invalid id |
-| `POST` | `/api/v1/sensor_data` | see below | `201` `{"sensor_data": {"id": "..."}}`, `400` invalid body |
+| `POST` | `/api/v1/sensor_data` | see below | `201` `{"sensor_data": {"id": "..."}}`, `400` invalid body, `401` missing or wrong gateway token |
+
+`POST` needs the gateway's service token, not a user login: `Authorization: Bearer <GATEWAY_API_TOKEN>`, matching `GATEWAY_API_TOKEN` in the backend's `.env`. Generate one with `python -c "import secrets; print(secrets.token_urlsafe(32))"`. It has no expiry; rotate it by changing both `.env` files.
 
 ```json
 {

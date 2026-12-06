@@ -49,13 +49,15 @@ Settings are defined in `config.py` and read from environment variables. The ser
 | Variable | Default | Description |
 |---|---|---|
 | `BACKEND_URL` | `http://localhost:5000` | Backend API base URL |
+| `GATEWAY_API_TOKEN` | _(empty)_ | Service token sent as `Authorization: Bearer <token>`; must match the backend's `GATEWAY_API_TOKEN` |
 | `MQTT_HOST` | `localhost` | Broker host |
 | `MQTT_PORT` | `1883` | Broker port |
 
-On the MacBook, only `BACKEND_URL` needs setting:
+On the MacBook, set `BACKEND_URL` and the same `GATEWAY_API_TOKEN` the backend uses:
 
 ```bash
 echo 'BACKEND_URL=https://greenhouse.kentcs.org' > greenhouse_gateway/.env
+echo 'GATEWAY_API_TOKEN=<token>' >> greenhouse_gateway/.env
 chmod 600 greenhouse_gateway/.env
 ```
 
@@ -113,7 +115,7 @@ Each message is normalized to:
 
 Any value missing from the payload is `null`.
 
-Readings are POSTed to `/api/v1/sensor_data` on `BACKEND_URL`. An unknown `hardware_id` is auto-created as a pending sensor. Network and API errors are logged and skipped, so the subscriber keeps running.
+Readings are POSTed to `/api/v1/sensor_data` on `BACKEND_URL` with the `GATEWAY_API_TOKEN` as a Bearer token. An unknown `hardware_id` is auto-created as a pending sensor. Network and API errors are logged and skipped, so the subscriber keeps running.
 
 ## Running Tests
 

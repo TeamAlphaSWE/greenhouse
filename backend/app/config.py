@@ -14,6 +14,7 @@ class Config:
         os.environ.get("MONGO_SERVER_SELECTION_TIMEOUT_MS", "5000")
     )
     SECRET_KEY = os.environ.get("SECRET_KEY", "dev-secret-key-change-me")
+    GATEWAY_API_TOKEN = os.environ.get("GATEWAY_API_TOKEN")
     
     # Sensor health: a sensor is stale when its last reading is older than
     # STALE_FACTOR * its expected reporting interval.

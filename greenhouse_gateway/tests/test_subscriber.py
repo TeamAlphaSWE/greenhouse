@@ -73,13 +73,15 @@ def test_post_reading_success():
 
     response = MagicMock(status_code=201)
     response.json.return_value = {"sensor_data": {"id": "abc123"}}
-    with patch("subscriber.requests.post", return_value=response) as mock_post:
+    with patch("subscriber.requests.post", return_value=response) as mock_post, \
+            patch("subscriber.GATEWAY_API_TOKEN", "gateway-token"):
         subscriber.post_reading(r)
 
     mock_post.assert_called_once()
     args, kwargs = mock_post.call_args
     assert args[0] == f"{subscriber.BACKEND_URL}/api/v1/sensor_data"
     assert kwargs["json"] == build_payload(r)
+    assert kwargs["headers"] == {"Authorization": "Bearer gateway-token"}
 
 def test_post_reading_network_error_does_not_crash():
     data = json.load(open(SAMPLE_DATA))
@@ -110,3 +112,13 @@ def test_on_message_posts_reading():
         ],
     }
 
+
+def test_post_reading_rejected_token_does_not_crash():
+    data = json.load(open(SAMPLE_DATA))
+    r = normalize(data)
+
+    response = MagicMock(status_code=401, text='{"error": "Missing or invalid Authorization header"}')
+    with patch("subscriber.requests.post", return_value=response) as mock_post:
+        subscriber.post_reading(r)
+
+    mock_post.assert_called_once()

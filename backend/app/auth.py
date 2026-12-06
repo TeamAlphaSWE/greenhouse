@@ -4,6 +4,7 @@ Tokens are signed, not encrypted, and carry no expiry: they're valid until
 the server's SECRET_KEY changes. A valid token also loads the user it
 belongs to and stashes it on `flask.g.user` for the view to use.
 """
+import secrets
 from functools import wraps
 
 from flask import current_app, g, jsonify, request
@@ -40,6 +41,23 @@ def require_auth(view):
             return jsonify({"error": "Missing or invalid Authorization header"}), 401
 
         g.user = user
+        return view(*args, **kwargs)
+
+    return wrapped
+
+
+def require_service_token(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        expected = current_app.config.get("GATEWAY_API_TOKEN")
+        header = request.headers.get("Authorization", "")
+        if not expected or not header.startswith("Bearer "):
+            return jsonify({"error": "Missing or invalid Authorization header"}), 401
+
+        token = header[len("Bearer "):]
+        if not secrets.compare_digest(token.encode(), expected.encode()):
+            return jsonify({"error": "Missing or invalid Authorization header"}), 401
+
         return view(*args, **kwargs)
 
     return wrapped
