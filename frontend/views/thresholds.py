@@ -1,9 +1,8 @@
 import streamlit as st
-import requests
-import pandas as ps
 from sensor_api import get_zones
 from theme import page_header
-
+from user_api import is_admin
+from thresholds_api import update_thresholds
 st.set_page_config(
     page_title="Thresholds | Greenhouse",
     page_icon="🌱",
@@ -11,7 +10,7 @@ st.set_page_config(
 )
 
 zones = get_zones()
-# ------------- This function will be what the user sees ----------------- #
+# ------------- This function will be what the user sees, just the thresholds and are unable to change them ----------------- #
 page_header("Thresholds", "Know Greenhouse Humidity and Temperature ranges.")
 def user_print_thresholds():
     for z in zones:
@@ -31,7 +30,6 @@ def user_print_thresholds():
             st.write(f"**Max:** {humidity.get("max", "null")}")
             st.write(f"**Min:** {humidity.get("min", "null")}")
             st.write("--------------------")
-#user_print_thresholds()
 
 # ---------------- What the admin will see since they can customize temperature/humidity limits ----------- #
 def admin_print_thresholds():
@@ -44,15 +42,30 @@ def admin_print_thresholds():
     zone = next(z for z in zones if z["id"] == zone_id)
     areas = zone.get("areas", [])
     temp_area = areas[0]
+    area_id = temp_area.get("id")
     target = temp_area.get("target_conditions", {})
+
     # ----------- obtain temp and humidity seperately here ----------- #
     temperature = target.get("temperature", {})
     humidity = target.get("humidity", {})
 
     st.subheader("\U0001F321 Temperature")
-    max_temp = st.number_input(f"**Current Max:**  {temperature.get("max", "null")}", step=5)
-    min_temp = st.number_input(f"**Current Min:** {temperature.get("min", "null")}", step=5)
+    max_temp = st.number_input(f"**Current Max:**  {temperature.get('max', '0')}", value=temperature.get('max', 'null'), step=5)
+    min_temp = st.number_input(f"**Current Min:** {temperature.get('min', '0')}", value=temperature.get('min', 'null'), step=5)
     st.subheader("\U0001F4A7 Humidity")
-    max_humid = st.number_input(f"**Current Max:**  {humidity.get("max", "null")}", step=5)
-    min_humid = st.number_input(f"**Current Min:** {humidity.get("min", "null")}", step=5)
-admin_print_thresholds()
+    max_humid = st.number_input(f"**Current Max:**  {humidity.get('max', '0')}", value=humidity.get('max', 'null'), step=5)
+    min_humid = st.number_input(f"**Current Min:** {humidity.get('min', '0')}", value=humidity.get('min', 'null'), step=5)
+
+    adjustments = {
+        "temperature" : {"min" : min_temp, "max" : max_temp},
+        "humidity" : {"min" : min_humid, "max" : max_humid}
+    }
+
+    if st.button("Apply changes", type="primary"):
+        update_thresholds(area_id, adjustments)
+# --------- This checks username and if it is an admin account they see admin page otherwise just a viewing thresholds page for regular users
+admin = is_admin()
+if admin is True:
+    admin_print_thresholds()
+else:
+    user_print_thresholds()
