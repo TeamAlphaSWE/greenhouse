@@ -152,7 +152,7 @@ def generate_report():
             breakdown = []
             all_alert_details = []
             has_data = False
-            for sensor in sensor_repository.find({"status": "active"}):
+            for sensor in sensor_repository.find({"status": "active"}, sort=[("name", 1)]):
                 this_sensor_oid = sensor_repository._to_object_id(sensor["id"])
                 result, alert_details = _summarize(
                     {"timestamp": time_filter, "sensor_id": this_sensor_oid},
