@@ -84,6 +84,52 @@ def markdown_text(app):
     return " ".join(m.value for m in app.markdown)
 
 
+def test_ai_summary_checkbox_is_checked_by_default():
+    post = MagicMock(return_value=fake_response(ALL_ZONES))
+    app = run(load(), post)
+
+    assert not app.exception
+    assert app.checkbox(key="report_include_ai_summary").value is True
+    post.assert_not_called()
+
+
+def test_generating_a_report_sends_include_ai_summary_true_by_default():
+    post = MagicMock(return_value=fake_response({**ALL_ZONES, "ai_summary": "All good."}))
+    app = generate(load(), post)
+
+    assert post.call_args.kwargs["json"]["include_ai_summary"] is True
+    assert "All good." in markdown_text(app)
+
+
+def test_unchecking_ai_summary_skips_it_in_the_request_and_shows_no_fallback():
+    post = MagicMock(return_value=fake_response(ALL_ZONES))
+    app = load()
+    run(app, post)
+    app.checkbox(key="report_include_ai_summary").set_value(False)
+    app = generate(app, post)
+
+    assert post.call_args.kwargs["json"]["include_ai_summary"] is False
+    assert "AI summary could not be generated." not in markdown_text(app)
+    assert "AI summary" not in markdown_text(app)
+
+
+def test_failed_ai_summary_shows_fallback_text():
+    post = MagicMock(return_value=fake_response({**ALL_ZONES, "ai_summary": None}))
+    app = generate(load(), post)
+
+    assert "AI summary could not be generated." in markdown_text(app)
+
+
+def test_single_zone_shows_its_ai_summary():
+    post = MagicMock(return_value=fake_response({"report": STATS, "alerts": 1, "ai_summary": "Stable all period."}))
+    app = load()
+    run(app, post)
+    app.selectbox(key="report_zone").set_value("z2")
+    app = generate(app, post)
+
+    assert "Stable all period." in markdown_text(app)
+
+
 def test_page_shows_filters_and_no_raw_json_before_generating():
     post = MagicMock(return_value=fake_response(ALL_ZONES))
     app = run(load(), post)
@@ -134,17 +180,23 @@ def test_single_zone_sends_its_id():
     assert "South Bench" in text and "1 alert" in text
 
 
-def test_all_sensors_reports_each_active_sensor():
-    post = MagicMock(return_value=fake_response({"report": STATS, "alerts": 0}))
+def test_all_sensors_uses_one_breakdown_request():
+    breakdown = {"sensors": [
+        {"sensor": "s1", "sensor_name": "Sensor 1", "report": STATS, "alerts": 0},
+        {"sensor": "s2", "sensor_name": None, "report": STATS, "alerts": 1},
+    ], "ai_summary": "Every sensor stayed in range."}
+    post = MagicMock(return_value=fake_response(breakdown))
     app = load()
     run(app, post)
     app.button_group(key="report_filter_by").set_value(segmented("Sensor"))
     generate(app, post)
 
-    assert [c.kwargs["json"]["sensor"] for c in post.call_args_list] == ["s1", "s2"]
+    post.assert_called_once()
+    assert post.call_args.kwargs["json"]["sensor"] == "All"
     text = markdown_text(app)
     assert "Sensor 1" in text and "Sensor 2" in text and "shelly-pending" not in text
     assert "All Sensors" in text
+    assert text.count("Every sensor stayed in range.") == 1
 
 
 def test_all_history_sends_a_date_range():

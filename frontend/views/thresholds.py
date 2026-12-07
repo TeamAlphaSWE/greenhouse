@@ -24,11 +24,11 @@ def user_print_thresholds():
             humidity = target.get("humidity", {})
 
             st.subheader("\U0001F321 Temperature")
-            st.write(f"**Max:**  {temperature.get("max", "null")}")
-            st.write(f"**Min:** {temperature.get("min", "null")}")
+            st.write(f"**Max:**  {temperature.get('max', 'null')}")
+            st.write(f"**Min:** {temperature.get('min', 'null')}")
             st.subheader("\U0001F4A7 Humidity")
-            st.write(f"**Max:** {humidity.get("max", "null")}")
-            st.write(f"**Min:** {humidity.get("min", "null")}")
+            st.write(f"**Max:** {humidity.get('max', 'null')}")
+            st.write(f"**Min:** {humidity.get('min', 'null')}")
             st.write("--------------------")
 
 def admin_viewing_thresholds(container):
@@ -41,7 +41,7 @@ def admin_viewing_thresholds(container):
 def admin_print_thresholds():
     edit_form = st.empty()
     with edit_form.container():
-        zone_options = {z["id"]: z.get("name") or z.get("status") for z in zones}
+        zone_options = {z["id"]: z.get("name") or z["id"] for z in zones}
         zone_id = st.selectbox(
             "Choose zone to modify its temperature and humidity thresholds.",
             options = list(zone_options),
@@ -57,12 +57,15 @@ def admin_print_thresholds():
         temperature = target.get("temperature", {})
         humidity = target.get("humidity", {})
 
+        temp_max, temp_min = temperature.get("max", 0), temperature.get("min", 0)
+        humid_max, humid_min = humidity.get("max", 0), humidity.get("min", 0)
+
         st.subheader("\U0001F321 Temperature")
-        max_temp = st.number_input(f"**Current Max:**  {temperature.get('max', '0')}", value=temperature.get('max', 'null'), step=5)
-        min_temp = st.number_input(f"**Current Min:** {temperature.get('min', '0')}", value=temperature.get('min', 'null'), step=5)
+        max_temp = st.number_input(f"**Current Max:** {temp_max}", value=temp_max, step=5)
+        min_temp = st.number_input(f"**Current Min:** {temp_min}", value=temp_min, step=5)
         st.subheader("\U0001F4A7 Humidity")
-        max_humid = st.number_input(f"**Current Max:**  {humidity.get('max', '0')}", value=humidity.get('max', 'null'), step=5)
-        min_humid = st.number_input(f"**Current Min:** {humidity.get('min', '0')}", value=humidity.get('min', 'null'), step=5)
+        max_humid = st.number_input(f"**Current Max:** {humid_max}", value=humid_max, step=5)
+        min_humid = st.number_input(f"**Current Min:** {humid_min}", value=humid_min, step=5)
 
         adjustments = {
             "temperature" : {"min" : min_temp, "max" : max_temp},
