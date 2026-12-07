@@ -158,6 +158,27 @@ def generate_report():
                 "ai_summary": ai_summary,
             }), 200
 
+        if sensor_info == "All" and zone_oid is None:
+            breakdown = []
+            all_alert_details = []
+            has_data = False
+            for sensor in sensor_repository.find({"status": "active"}, sort=[("name", 1)]):
+                this_sensor_oid = sensor_repository._to_object_id(sensor["id"])
+                result, alert_details = _summarize(
+                    {"timestamp": time_filter, "sensor_id": this_sensor_oid},
+                    {"created_at": time_filter, "sensor_id": this_sensor_oid},
+                )
+                breakdown.append({"sensor": sensor["id"], "sensor_name": sensor.get("name"), **result})
+                has_data = has_data or bool(result["report"])
+                all_alert_details.extend(
+                    {**detail, "sensor_name": sensor.get("name")} for detail in alert_details
+                )
+
+            ai_summary = _generate_summary(
+                {"period": period, "sensors": breakdown}, all_alert_details, has_data, temperature_unit
+            ) if include_ai_summary else None
+            return jsonify({"period": period, "sensors": breakdown, "ai_summary": ai_summary}), 200
+
         """A specific zone: sensor_data has no zone_id of its own, so go
         through the sensors assigned to that zone instead."""
         if zone_oid is not None:
