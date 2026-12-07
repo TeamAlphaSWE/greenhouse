@@ -57,12 +57,15 @@ def admin_print_thresholds():
         temperature = target.get("temperature", {})
         humidity = target.get("humidity", {})
 
+        temp_max, temp_min = temperature.get("max", 0), temperature.get("min", 0)
+        humid_max, humid_min = humidity.get("max", 0), humidity.get("min", 0)
+
         st.subheader("\U0001F321 Temperature")
-        max_temp = st.number_input(f"**Current Max:**  {temperature.get('max', '0')}", value=temperature.get('max', 'null'), step=5)
-        min_temp = st.number_input(f"**Current Min:** {temperature.get('min', '0')}", value=temperature.get('min', 'null'), step=5)
+        max_temp = st.number_input(f"**Current Max:** {temp_max}", value=temp_max, step=5)
+        min_temp = st.number_input(f"**Current Min:** {temp_min}", value=temp_min, step=5)
         st.subheader("\U0001F4A7 Humidity")
-        max_humid = st.number_input(f"**Current Max:**  {humidity.get('max', '0')}", value=humidity.get('max', 'null'), step=5)
-        min_humid = st.number_input(f"**Current Min:** {humidity.get('min', '0')}", value=humidity.get('min', 'null'), step=5)
+        max_humid = st.number_input(f"**Current Max:** {humid_max}", value=humid_max, step=5)
+        min_humid = st.number_input(f"**Current Min:** {humid_min}", value=humid_min, step=5)
 
         adjustments = {
             "temperature" : {"min" : min_temp, "max" : max_temp},
