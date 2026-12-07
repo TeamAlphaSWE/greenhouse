@@ -41,7 +41,7 @@ def admin_viewing_thresholds(container):
 def admin_print_thresholds():
     edit_form = st.empty()
     with edit_form.container():
-        zone_options = {z["id"]: z.get("name") or z.get("status") for z in zones}
+        zone_options = {z["id"]: z.get("name") or z["id"] for z in zones}
         zone_id = st.selectbox(
             "Choose zone to modify its temperature and humidity thresholds.",
             options = list(zone_options),
