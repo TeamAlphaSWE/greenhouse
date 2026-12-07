@@ -41,6 +41,9 @@ class Config:
     AI_TIMEOUT = int(
         os.environ.get("AI_TIMEOUT", "30")
     )
+    REPORT_SUMMARY_DEADLINE_SECONDS = float(
+        os.environ.get("REPORT_SUMMARY_DEADLINE_SECONDS", "8")
+    )
 
     # Alert explanations: repeated alerts for the same sensor/measurement
     # within this many minutes of the last explanation reuse it instead of

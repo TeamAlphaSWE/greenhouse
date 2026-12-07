@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
 from flask import Blueprint, current_app, request, jsonify
 from datetime import datetime
 from app.repositories.sensor_data import sensor_data as sensor_data_repository
@@ -9,6 +10,8 @@ from app.services.temperature import CELSIUS, VALID_UNITS, resolve_temperature_p
 import statistics
 
 report = Blueprint("report", __name__, url_prefix="/api/v1/report")
+
+_summary_executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="report-summary")
 
 NO_DATA_MESSAGE = "No data for this time range can be reported, please choose another time to report on."
 
@@ -92,8 +95,15 @@ def _generate_summary(context, alert_details, has_data, temperature_unit):
     if ai_service is None:
         return None
 
+    deadline = current_app.config.get("REPORT_SUMMARY_DEADLINE_SECONDS", 8)
+    messages = build_summary_messages({**context, "alert_details": alert_details})
+    future = _summary_executor.submit(ai_service.invoke, messages)
     try:
-        text = ai_service.invoke(build_summary_messages({**context, "alert_details": alert_details}))
+        text = future.result(timeout=deadline)
+    except FutureTimeoutError:
+        future.cancel()
+        current_app.logger.warning("Report summary missed its %ss deadline", deadline)
+        return None
     except RuntimeError:
         current_app.logger.exception("Failed to generate report summary")
         return None
@@ -147,6 +157,27 @@ def generate_report():
                 **result,
                 "ai_summary": ai_summary,
             }), 200
+
+        if sensor_info == "All" and zone_oid is None:
+            breakdown = []
+            all_alert_details = []
+            has_data = False
+            for sensor in sensor_repository.find({"status": "active"}, sort=[("name", 1)]):
+                this_sensor_oid = sensor_repository._to_object_id(sensor["id"])
+                result, alert_details = _summarize(
+                    {"timestamp": time_filter, "sensor_id": this_sensor_oid},
+                    {"created_at": time_filter, "sensor_id": this_sensor_oid},
+                )
+                breakdown.append({"sensor": sensor["id"], "sensor_name": sensor.get("name"), **result})
+                has_data = has_data or bool(result["report"])
+                all_alert_details.extend(
+                    {**detail, "sensor_name": sensor.get("name")} for detail in alert_details
+                )
+
+            ai_summary = _generate_summary(
+                {"period": period, "sensors": breakdown}, all_alert_details, has_data, temperature_unit
+            ) if include_ai_summary else None
+            return jsonify({"period": period, "sensors": breakdown, "ai_summary": ai_summary}), 200
 
         """A specific zone: sensor_data has no zone_id of its own, so go
         through the sensors assigned to that zone instead."""

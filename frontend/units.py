@@ -15,6 +15,14 @@ FAHRENHEIT = "°F"
 def c_to_f(celsius):
     return celsius * 9 / 5 + 32
 
+def f_to_c(fahrenheit):
+    return (fahrenheit - 32) * 5 / 9
+
+def to_celsius(value, unit):
+    """Convert a value in the given display unit back to Celsius for storage. None stays None."""
+    if value is None:
+        return None
+    return f_to_c(value) if unit == FAHRENHEIT else value
 
 def to_display(celsius, unit):
     """Convert a Celsius value (number or pandas Series) to the chosen unit. None stays None."""

@@ -121,8 +121,8 @@ def make_block(name, result, unit, include_ai_summary):
 
 
 def build_blocks(filter_by, choice, zones, sensors, start, end, unit, include_ai_summary):
-    """Returns (blocks, overall_ai_summary). Only the all-zones breakdown
-    produces one summary for the whole report instead of one per block."""
+    """Returns (blocks, overall_ai_summary). Only the all-zones and all-sensors
+    breakdowns produce one summary for the whole report instead of one per block."""
     zone_names = {z["id"]: z.get("name") or z["id"] for z in zones}
     sensor_names = {s["id"]: s.get("name") or s["hardware_id"] for s in sensors}
     if filter_by == "Zone" and choice != ALL:
@@ -132,15 +132,12 @@ def build_blocks(filter_by, choice, zones, sensors, start, end, unit, include_ai
         result = print_report(start=start, end=end, sensor=choice, include_ai_summary=include_ai_summary)
         return [make_block(sensor_names[choice], result, unit, include_ai_summary)], None
     if filter_by == "Sensor":
+        data = print_report(start=start, end=end, sensor=ALL, include_ai_summary=include_ai_summary)
         blocks = [
-            make_block(
-                sensor_names[s["id"]],
-                print_report(start=start, end=end, sensor=s["id"], include_ai_summary=include_ai_summary),
-                unit, include_ai_summary,
-            )
-            for s in sensors if s.get("status") != "pending"
+            make_block(s.get("sensor_name") or sensor_names.get(s.get("sensor"), s.get("sensor")), s, unit, False)
+            for s in data.get("sensors", [])
         ]
-        return blocks, None
+        return blocks, (data.get("ai_summary") if include_ai_summary else None)
     data = print_report(start=start, end=end, include_ai_summary=include_ai_summary)
     blocks = [
         make_block(z.get("zone_name") or zone_names.get(z.get("zone"), z.get("zone")), z, unit, False)

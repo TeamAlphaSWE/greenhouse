@@ -180,17 +180,23 @@ def test_single_zone_sends_its_id():
     assert "South Bench" in text and "1 alert" in text
 
 
-def test_all_sensors_reports_each_active_sensor():
-    post = MagicMock(return_value=fake_response({"report": STATS, "alerts": 0}))
+def test_all_sensors_uses_one_breakdown_request():
+    breakdown = {"sensors": [
+        {"sensor": "s1", "sensor_name": "Sensor 1", "report": STATS, "alerts": 0},
+        {"sensor": "s2", "sensor_name": None, "report": STATS, "alerts": 1},
+    ], "ai_summary": "Every sensor stayed in range."}
+    post = MagicMock(return_value=fake_response(breakdown))
     app = load()
     run(app, post)
     app.button_group(key="report_filter_by").set_value(segmented("Sensor"))
     generate(app, post)
 
-    assert [c.kwargs["json"]["sensor"] for c in post.call_args_list] == ["s1", "s2"]
+    post.assert_called_once()
+    assert post.call_args.kwargs["json"]["sensor"] == "All"
     text = markdown_text(app)
     assert "Sensor 1" in text and "Sensor 2" in text and "shelly-pending" not in text
     assert "All Sensors" in text
+    assert text.count("Every sensor stayed in range.") == 1
 
 
 def test_all_history_sends_a_date_range():
