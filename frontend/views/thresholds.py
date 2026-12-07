@@ -24,11 +24,11 @@ def user_print_thresholds():
             humidity = target.get("humidity", {})
 
             st.subheader("\U0001F321 Temperature")
-            st.write(f"**Max:**  {temperature.get("max", "null")}")
-            st.write(f"**Min:** {temperature.get("min", "null")}")
+            st.write(f"**Max:**  {temperature.get('max', 'null')}")
+            st.write(f"**Min:** {temperature.get('min', 'null')}")
             st.subheader("\U0001F4A7 Humidity")
-            st.write(f"**Max:** {humidity.get("max", "null")}")
-            st.write(f"**Min:** {humidity.get("min", "null")}")
+            st.write(f"**Max:** {humidity.get('max', 'null')}")
+            st.write(f"**Min:** {humidity.get('min', 'null')}")
             st.write("--------------------")
 
 def admin_viewing_thresholds(container):
