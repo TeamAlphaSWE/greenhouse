@@ -10,6 +10,8 @@ from sensor_api import (
     get_sensors,
     get_zones,
     readings_to_frame,
+    remove_sensor,
+    restore_sensor,
 )
 from theme import CREAM, DARK_GREEN, LIGHT_GREEN, PAGE, TEXT, page_header
 from units import temperature_unit, to_display, to_local
@@ -106,6 +108,10 @@ html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"],
     background: #fff3cd;
     color: #664d03 !important;
 }}
+.sensor-status--removed {{
+    background: #e9ecef;
+    color: #495057 !important;
+}}
 </style>
 """, unsafe_allow_html=True)
 
@@ -144,8 +150,8 @@ def show_sensor_health(sensors):
     except requests.RequestException:
         st.error("Could not load sensor health.")
         return
-    pending_ids = {s["id"] for s in sensors if s.get("status") == "pending"}
-    health = [h for h in health if h["id"] not in pending_ids]
+    hidden_ids = {s["id"] for s in sensors if s.get("status") in ("pending", "removed")}
+    health = [h for h in health if h["id"] not in hidden_ids]
 
     col1, col2, col3 = st.columns(3)
     col1.metric("Healthy", sum(h["status"] == "healthy" for h in health))
@@ -261,16 +267,27 @@ def show_activation_form(sensor_id, sensors):
             st.rerun()
 
 
+def run_action(action, sensor_id, error):
+    try:
+        action(sensor_id)
+    except requests.RequestException:
+        st.error(error)
+    else:
+        st.session_state.pop("removing_sensor_id", None)
+        st.rerun()
+
+
 try:
-    sensors = get_sensors()
+    sensors = get_sensors(include_removed=is_admin())
 except requests.RequestException:
     st.error("Could not reach the backend. Try again in a moment.")
     st.stop()
 
+if not is_admin():
+    for key in ("activating_sensor_id", "removing_sensor_id"):
+        st.session_state.pop(key, None)
+
 activating_sensor_id = st.session_state.get("activating_sensor_id")
-if activating_sensor_id and not is_admin():
-    st.session_state.pop("activating_sensor_id", None)
-    activating_sensor_id = None
 if activating_sensor_id:
     st.subheader("Activate sensor")
     show_activation_form(activating_sensor_id, sensors)
@@ -298,8 +315,25 @@ with st.container(key="all_sensors_section"):
             if is_admin() and row[2].button("Activate", key=f"activate-{s['id']}"):
                 st.session_state["activating_sensor_id"] = s["id"]
                 st.rerun()
+        elif s.get("status") == "removed":
+            row[1].markdown("<span class='sensor-status sensor-status--removed'>Removed</span>", unsafe_allow_html=True)
+            if is_admin() and row[2].button("Restore", key=f"restore-{s['id']}"):
+                run_action(restore_sensor, s["id"], "Could not restore this sensor. Try again.")
         else:
             row[1].markdown("<span class='sensor-status'>Active</span>", unsafe_allow_html=True)
+            if is_admin():
+                row[2].button("Remove", key=f"remove-{s['id']}", on_click=st.session_state.update,
+                              kwargs={"removing_sensor_id": s["id"]})
+        if st.session_state.get("removing_sensor_id") == s["id"]:
+            st.warning(
+                f"Remove {s.get('name') or s['hardware_id']}? Its history stays, "
+                "but readings from this device are ignored until you restore it."
+            )
+            confirm, cancel = st.columns([1, 1])
+            if confirm.button("Confirm remove", key=f"confirm-remove-{s['id']}", type="primary"):
+                run_action(remove_sensor, s["id"], "Could not remove this sensor. Try again.")
+            cancel.button("Cancel", key=f"cancel-remove-{s['id']}", on_click=st.session_state.pop,
+                          args=("removing_sensor_id", None))
 
 st.divider()
 
@@ -385,4 +419,4 @@ with st.container(key="battery_chart"):
         .properties(background="#fff")
         .configure_axis(labelColor="#000", titleColor="#000"),
         use_container_width=True,
-    )
+    )

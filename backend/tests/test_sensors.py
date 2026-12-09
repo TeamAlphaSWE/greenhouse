@@ -259,3 +259,139 @@ def test_activate_sensor_non_admin_returns_403(app, client):
     assert response.get_json() == {"error": "Admin access required"}
     with app.app_context():
         assert get_collection("sensors").find_one({"_id": sensor_id})["status"] == "pending"
+
+
+def _insert_active_sensor(app, hardware_id="shellyhtg3-old", name="Flower Bed 1"):
+    with app.app_context():
+        return get_collection("sensors").insert_one({
+            "hardware_id": hardware_id,
+            "name": name,
+            "status": "active",
+            "area_id": ObjectId(),
+            "zone_id": ObjectId(),
+            "created_at": datetime(2026, 10, 1, tzinfo=timezone.utc),
+            "updated_at": datetime(2026, 10, 1, tzinfo=timezone.utc),
+        }).inserted_id
+
+
+def _insert_removed_sensor(app, name="Old Bed"):
+    with app.app_context():
+        return get_collection("sensors").insert_one({
+            "hardware_id": "shellyhtg3-gone",
+            "name": name,
+            "status": "removed",
+            "area_id": ObjectId(),
+            "zone_id": ObjectId(),
+        }).inserted_id
+
+
+def test_list_sensors_hides_removed(app, client):
+    _insert_active_sensor(app)
+    _insert_removed_sensor(app)
+
+    body = client.get("/api/v1/sensors").get_json()
+
+    assert [s["name"] for s in body["sensors"]] == ["Flower Bed 1"]
+    assert body["total"] == 1
+
+
+def test_list_sensors_include_removed(app, client):
+    _insert_active_sensor(app)
+    _insert_removed_sensor(app)
+
+    body = client.get("/api/v1/sensors?include_removed=true").get_json()
+
+    assert [s["name"] for s in body["sensors"]] == ["Flower Bed 1", "Old Bed"]
+
+
+def test_sensor_health_hides_removed(app, client):
+    _insert_active_sensor(app)
+    _insert_removed_sensor(app)
+
+    body = client.get("/api/v1/sensors/health").get_json()
+
+    assert [s["name"] for s in body["sensors"]] == ["Flower Bed 1"]
+
+
+def test_remove_sensor(app, client, admin_headers):
+    sensor_id = _insert_active_sensor(app)
+
+    response = client.post(f"/api/v1/sensors/{sensor_id}/remove", headers=admin_headers)
+
+    assert response.status_code == 200
+    assert response.get_json()["sensor"]["status"] == "removed"
+    with app.app_context():
+        doc = get_collection("sensors").find_one({"_id": sensor_id})
+    assert doc["status"] == "removed"
+    assert doc["name"] == "Flower Bed 1"
+    assert "area_id" in doc and "zone_id" in doc
+
+
+def test_remove_sensor_already_removed_returns_409(app, client, admin_headers):
+    sensor_id = _insert_removed_sensor(app)
+
+    response = client.post(f"/api/v1/sensors/{sensor_id}/remove", headers=admin_headers)
+
+    assert response.status_code == 409
+
+
+def test_remove_sensor_unknown_returns_404(client, admin_headers):
+    response = client.post(f"/api/v1/sensors/{ObjectId()}/remove", headers=admin_headers)
+
+    assert response.status_code == 404
+
+
+def test_remove_sensor_invalid_id_returns_400(client, admin_headers):
+    response = client.post("/api/v1/sensors/not-an-id/remove", headers=admin_headers)
+
+    assert response.status_code == 400
+
+
+@pytest.mark.parametrize("action", ["remove", "restore"])
+def test_sensor_admin_actions_non_admin_returns_403(app, client, action):
+    sensor_id = _insert_active_sensor(app)
+
+    response = client.post(
+        f"/api/v1/sensors/{sensor_id}/{action}",
+        json={},
+        headers=_user_headers(app, "bob", False),
+    )
+
+    assert response.status_code == 403
+
+
+@pytest.mark.parametrize("action", ["remove", "restore"])
+def test_sensor_admin_actions_without_token_returns_401(app, client, action):
+    sensor_id = _insert_active_sensor(app)
+
+    response = client.post(f"/api/v1/sensors/{sensor_id}/{action}", json={})
+
+    assert response.status_code == 401
+
+
+def test_restore_sensor(app, client, admin_headers):
+    sensor_id = _insert_removed_sensor(app)
+
+    response = client.post(f"/api/v1/sensors/{sensor_id}/restore", headers=admin_headers)
+
+    assert response.status_code == 200
+    assert response.get_json()["sensor"]["status"] == "active"
+
+
+def test_restore_sensor_without_area_goes_back_to_pending(app, client, admin_headers):
+    with app.app_context():
+        sensor_id = get_collection("sensors").insert_one({
+            "hardware_id": "shellyhtg3-x", "status": "removed",
+        }).inserted_id
+
+    response = client.post(f"/api/v1/sensors/{sensor_id}/restore", headers=admin_headers)
+
+    assert response.get_json()["sensor"]["status"] == "pending"
+
+
+def test_restore_sensor_not_removed_returns_409(app, client, admin_headers):
+    sensor_id = _insert_active_sensor(app)
+
+    response = client.post(f"/api/v1/sensors/{sensor_id}/restore", headers=admin_headers)
+
+    assert response.status_code == 409

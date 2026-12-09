@@ -15,7 +15,7 @@ areas = Blueprint("areas", __name__, url_prefix="/api/v1/areas")
 def areas_overview():
     try:
         zone_list = zone_repository.find(sort=[("name", 1)])
-        sensor_list = [s for s in sensor_repository.find() if s.get("area_id")]
+        sensor_list = [s for s in sensor_repository.find_in_service() if s.get("area_id")]
         latest = sensor_data_repository.latest_by_sensor(
             [sensor_repository._to_object_id(s["id"]) for s in sensor_list]
         )

@@ -22,7 +22,7 @@ RECENT_HISTORY_HOURS = 24
 def current_conditions(area_name=None, config=None):
     """Current temperature/humidity vs. target for every area, or one area by name."""
     zone_list = zone_repository.find(sort=[("name", 1)])
-    sensor_list = sensor_repository.find()
+    sensor_list = sensor_repository.find_in_service()
     assigned = [s for s in sensor_list if s.get("area_id")]
     latest = sensor_data_repository.latest_by_sensor(
         [sensor_repository._to_object_id(s["id"]) for s in sensor_list]
@@ -42,7 +42,7 @@ def current_conditions(area_name=None, config=None):
 
 def sensor_status(sensor_name=None, config=None):
     """Reporting state, battery, and last-seen time for sensors, or one by name."""
-    sensor_list = sensor_repository.find(sort=[("name", 1)])
+    sensor_list = sensor_repository.find_in_service(sort=[("name", 1)])
     if sensor_name:
         sensor_list = [s for s in sensor_list
                         if (s.get("name") or "").lower() == sensor_name.lower()]

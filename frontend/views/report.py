@@ -293,7 +293,7 @@ def show_results(report):
 
 try:
     zones = get_zones()
-    sensors = get_sensors()
+    sensors = get_sensors(include_removed=True)
 except requests.RequestException:
     st.error("Could not reach the backend. Try again in a moment.")
     st.stop()
