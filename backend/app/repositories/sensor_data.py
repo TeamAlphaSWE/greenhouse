@@ -43,5 +43,12 @@ class SensorDataRepository(Repository):
             "values": values,
         })
 
+    def move_readings(self, from_sensor_id: str, to_sensor_id: str) -> int:
+        result = self.collection.update_many(
+            {"sensor_id": ObjectId(from_sensor_id)},
+            {"$set": {"sensor_id": ObjectId(to_sensor_id)}},
+        )
+        return result.modified_count
 
-sensor_data = SensorDataRepository()
+
+sensor_data = SensorDataRepository()
