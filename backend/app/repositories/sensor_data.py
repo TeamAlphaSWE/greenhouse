@@ -44,4 +44,5 @@ class SensorDataRepository(Repository):
         })
 
 
-sensor_data = SensorDataRepository()
+
+sensor_data = SensorDataRepository()

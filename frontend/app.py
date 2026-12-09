@@ -2,6 +2,7 @@ import streamlit as st
 import requests        # for making HTTP requests to the Flask local server
 from settings_api import get_settings, DEFAULT_SETTINGS
 from user_api import get_current_user
+from auth_cookie import clear_token, read_token, save_token
 from theme import CREAM, DARK_GREEN
 # Pandas and Numpy are a packaged deal since Pandas relies on Numpy for numerical operations!!
 # lets work on a dashboard!
@@ -17,19 +18,45 @@ credits=st.Page("views/credits.py", title="Credits")
 zones=st.Page("views/zones.py", title="Zones")
 thresholds=st.Page("views/thresholds.py", title="Thresholds")
 change_password=st.Page("views/change_pass.py")
+add_user=st.Page("views/add_user.py")
+
+if not st.session_state.get("logged_in", False) and "_cookie_checked" not in st.session_state:
+    st.session_state["_cookie_checked"] = True
+    saved_token = read_token()
+    if saved_token:
+        st.session_state["token"] = saved_token
+        try:
+            user = get_current_user()
+        except requests.HTTPError as error:
+            st.session_state.pop("token")
+            if error.response is not None and error.response.status_code == 401:
+                st.session_state["_clear_cookie"] = True
+        except (requests.RequestException, ValueError, KeyError):
+            st.session_state.pop("token")
+        else:
+            st.session_state["logged_in"] = True
+            st.session_state["username"] = user["username"]
+            st.session_state["admin"] = user.get("admin") is True
+            st.session_state["_cookie_saved"] = True
 
 if not st.session_state.get("logged_in", False):
     nav = st.navigation(
         [login],
         position="hidden"
     )
+    if st.session_state.pop("_clear_cookie", False):
+        with st.sidebar:
+            clear_token()
 else:
     visible_pages = [landing, sensors_page, zones, alert, report, ask, settings, thresholds, credits]
     nav = st.navigation(
-        [*visible_pages, change_password],
+        [*visible_pages, change_password, add_user],
         position="hidden"
     )
     with st.sidebar:
+        if st.session_state.get("token") and not st.session_state.get("_cookie_saved"):
+            save_token(st.session_state["token"])
+            st.session_state["_cookie_saved"] = True
         for page in visible_pages:
             st.markdown(
                 f'<style>[data-testid="stPageLink"] *{{color:{CREAM} !important;}}</style>',
@@ -55,6 +82,8 @@ else:
         """, unsafe_allow_html=True)
         if st.button("Log out", key="logout"):
             st.session_state.clear()
+            st.session_state["_cookie_checked"] = True
+            st.session_state["_clear_cookie"] = True
             st.rerun()
             
     if "settings" not in st.session_state:

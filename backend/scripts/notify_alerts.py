@@ -14,8 +14,13 @@ from app.repositories.users import users as user_repository
 logger = logging.getLogger(__name__)
 
 
-def _format_summary(pending_alerts):
-    lines = [f"- {alert['type']}: {alert['message']}" for alert in pending_alerts]
+def _format_summary(pending_alerts, site_url=None):
+    lines = []
+    for alert in pending_alerts:
+        line = f"- {alert['type']}: {alert['message']}"
+        if site_url:
+            line += f" {site_url.rstrip('/')}/alert?alert_id={alert['id']}"
+        lines.append(line)
     return "\n".join(lines)
 
 
@@ -32,7 +37,7 @@ def run(app):
             return
 
         subject = f"Greenhouse: {len(pending_alerts)} new alert(s)"
-        body = _format_summary(pending_alerts)
+        body = _format_summary(pending_alerts, app.config.get("SITE_URL"))
 
         recipients = user_repository.find({"settings.email_alerts_enabled": True})
         sent = 0
