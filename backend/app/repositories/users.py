@@ -10,6 +10,7 @@ class UserRepository(Repository):
         return self.find_one({"username": username})
 
     def create_user(self, username, password_hash, admin, settings):
+        self.collection.create_index("username", unique=True)
         now = datetime.now(timezone.utc)
         return self.create({
             "username": username,
@@ -32,4 +33,4 @@ class UserRepository(Repository):
         return self.find_one({"settings.alerts_enabled": {"$ne": False}}) is None
 
 
-users = UserRepository()
+users = UserRepository()
