@@ -12,7 +12,10 @@ def read_token():
 
 
 def _write_cookie(value, max_age):
+    secure = (st.context.url or "").startswith("https://")
     cookie = f"{COOKIE_NAME}={value}; path=/; max-age={max_age}; SameSite=Strict"
+    if secure:
+        cookie += "; Secure"
     components.html(f"<script>window.parent.document.cookie = {json.dumps(cookie)};</script>", height=0)
 
 
