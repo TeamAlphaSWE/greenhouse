@@ -391,3 +391,94 @@ def test_all_sensors_breakdown_skips_ai_when_turned_off(app, client, monkeypatch
 
     assert response.get_json()["ai_summary"] is None
     service.invoke.assert_not_called()
+
+
+def test_slow_ai_summary_misses_deadline_and_report_still_returns(app, client, monkeypatch):
+    import threading
+    import time
+
+    release = threading.Event()
+    service = MagicMock()
+    service.invoke.side_effect = lambda messages: release.wait(5) and "too late"
+    monkeypatch.setitem(app.extensions, "ai_service", service)
+    app.config["REPORT_SUMMARY_DEADLINE_SECONDS"] = 0.2
+    zone_id = make_zone(app)
+    sensor_id = make_sensor(app, zone_id)
+    make_reading(app, sensor_id, temperature=22.0)
+    make_alert(app, sensor_id, zone_id)
+
+    started = time.monotonic()
+    try:
+        response = client.post("/api/v1/report", json={
+            "start": START, "end": END, "sensor": str(sensor_id),
+        })
+    finally:
+        release.set()
+    elapsed = time.monotonic() - started
+    body = response.get_json()
+
+    assert response.status_code == 200
+    assert elapsed < 2
+    assert body["report"]["temperature"]["avg"] == 22.0
+    assert body["alerts"] == 1
+    assert body["ai_summary"] is None
+    service.invoke.assert_called_once()
+
+
+def test_ai_summary_inside_deadline_is_returned(app, client, monkeypatch):
+    mock_ai_service(app, monkeypatch, answer="Stable all day.")
+    app.config["REPORT_SUMMARY_DEADLINE_SECONDS"] = 5
+    zone_id = make_zone(app)
+    sensor_id = make_sensor(app, zone_id)
+    make_reading(app, sensor_id)
+
+    response = client.post("/api/v1/report", json={"start": START, "end": END, "zone": str(zone_id)})
+
+    assert response.get_json()["ai_summary"] == "Stable all day."
+
+
+def test_slow_ai_summary_on_all_zones_breakdown_returns_none(app, client, monkeypatch):
+    import threading
+
+    release = threading.Event()
+    service = MagicMock()
+    service.invoke.side_effect = lambda messages: release.wait(5) and "too late"
+    monkeypatch.setitem(app.extensions, "ai_service", service)
+    app.config["REPORT_SUMMARY_DEADLINE_SECONDS"] = 0.2
+    zone_id = make_zone(app)
+    sensor_id = make_sensor(app, zone_id)
+    make_reading(app, sensor_id)
+
+    try:
+        response = client.post("/api/v1/report", json={"start": START, "end": END})
+    finally:
+        release.set()
+    body = response.get_json()
+
+    assert len(body["zones"]) == 1
+    assert body["zones"][0]["report"]["temperature"]["avg"] == 22.0
+    assert body["ai_summary"] is None
+
+
+def test_slow_ai_summary_on_all_sensors_breakdown_returns_none(app, client, monkeypatch):
+    import threading
+
+    release = threading.Event()
+    service = MagicMock()
+    service.invoke.side_effect = lambda messages: release.wait(5) and "too late"
+    monkeypatch.setitem(app.extensions, "ai_service", service)
+    app.config["REPORT_SUMMARY_DEADLINE_SECONDS"] = 0.2
+    zone_id = make_zone(app)
+    sensor_id = make_sensor(app, zone_id)
+    name_sensor(app, sensor_id, "Sensor A")
+    make_reading(app, sensor_id)
+
+    try:
+        response = client.post("/api/v1/report", json={"start": START, "end": END, "sensor": "All"})
+    finally:
+        release.set()
+    body = response.get_json()
+
+    assert len(body["sensors"]) == 1
+    assert body["sensors"][0]["report"]["temperature"]["avg"] == 22.0
+    assert body["ai_summary"] is None
