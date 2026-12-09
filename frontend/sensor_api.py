@@ -67,10 +67,6 @@ def restore_sensor(sensor_id):
     return _post(f"/api/v1/sensors/{sensor_id}/restore")
 
 
-def replace_sensor_hardware(sensor_id, pending_sensor_id):
-    return _post(f"/api/v1/sensors/{sensor_id}/replace", {"pending_sensor_id": pending_sensor_id})
-
-
 def readings_to_frame(readings):
     """Turn sensor_data records into one row per reading, one column per value type.
 

@@ -11,7 +11,6 @@ from sensor_api import (
     get_zones,
     readings_to_frame,
     remove_sensor,
-    replace_sensor_hardware,
     restore_sensor,
 )
 from theme import CREAM, DARK_GREEN, LIGHT_GREEN, PAGE, TEXT, page_header
@@ -268,44 +267,6 @@ def show_activation_form(sensor_id, sensors):
             st.rerun()
 
 
-def show_replace_form(sensor_id, sensors):
-    if st.button("← Back to sensors", key="replace_back"):
-        st.session_state.pop("replacing_sensor_id", None)
-        st.rerun()
-
-    sensor = next((s for s in sensors if s["id"] == sensor_id), None)
-    if sensor is None or sensor.get("status") == "pending":
-        st.info("This sensor can no longer get new hardware.")
-        return
-
-    st.write(f"**Sensor:** {sensor.get('name') or sensor['hardware_id']}")
-    st.write(f"**Current hardware ID:** {sensor['hardware_id']}")
-    st.caption(
-        "Pick the new device. It keeps this sensor's name, zone, area and history, "
-        "and any readings the new device already sent move to this sensor."
-    )
-
-    pending = [s for s in sensors if s.get("status") == "pending"]
-    if not pending:
-        st.warning("No new device is waiting. Power on the new sensor so it sends a reading, then try again.")
-        return
-
-    pending_names = {s["id"]: s["hardware_id"] for s in pending}
-    pending_id = st.selectbox(
-        "New device", options=list(pending_names), index=None, placeholder="Select a device",
-        format_func=lambda pid: pending_names[pid],
-    )
-
-    if st.button("Replace hardware", type="primary", disabled=pending_id is None):
-        try:
-            replace_sensor_hardware(sensor_id, pending_id)
-        except requests.RequestException:
-            st.error("Could not replace this sensor's hardware. Try again.")
-        else:
-            st.session_state.pop("replacing_sensor_id", None)
-            st.rerun()
-
-
 def run_action(action, sensor_id, error):
     try:
         action(sensor_id)
@@ -323,19 +284,13 @@ except requests.RequestException:
     st.stop()
 
 if not is_admin():
-    for key in ("activating_sensor_id", "replacing_sensor_id", "removing_sensor_id"):
+    for key in ("activating_sensor_id", "removing_sensor_id"):
         st.session_state.pop(key, None)
 
 activating_sensor_id = st.session_state.get("activating_sensor_id")
 if activating_sensor_id:
     st.subheader("Activate sensor")
     show_activation_form(activating_sensor_id, sensors)
-    st.stop()
-
-replacing_sensor_id = st.session_state.get("replacing_sensor_id")
-if replacing_sensor_id:
-    st.subheader("Replace hardware")
-    show_replace_form(replacing_sensor_id, sensors)
     st.stop()
 
 try:
@@ -353,7 +308,7 @@ if not sensors:
 with st.container(key="all_sensors_section"):
     st.subheader("All Sensors")
     for s in sensors:
-        row = st.columns([3, 2, 2, 2])
+        row = st.columns([3, 2, 2])
         row[0].write(s.get("name") or s["hardware_id"])
         if s.get("status") == "pending":
             row[1].markdown("<span class='sensor-status sensor-status--pending'>Pending</span>", unsafe_allow_html=True)
@@ -366,11 +321,8 @@ with st.container(key="all_sensors_section"):
                 run_action(restore_sensor, s["id"], "Could not restore this sensor. Try again.")
         else:
             row[1].markdown("<span class='sensor-status'>Active</span>", unsafe_allow_html=True)
-            if is_admin() and row[2].button("Replace hardware", key=f"replace-{s['id']}"):
-                st.session_state["replacing_sensor_id"] = s["id"]
-                st.rerun()
             if is_admin():
-                row[3].button("Remove", key=f"remove-{s['id']}", on_click=st.session_state.update,
+                row[2].button("Remove", key=f"remove-{s['id']}", on_click=st.session_state.update,
                               kwargs={"removing_sensor_id": s["id"]})
         if st.session_state.get("removing_sensor_id") == s["id"]:
             st.warning(

@@ -8,7 +8,6 @@ from streamlit.testing.v1 import AppTest
 PAGE = Path(__file__).resolve().parents[1] / "views" / "sensors.py"
 
 ACTIVE = {"id": "s1", "name": "Bed 1", "hardware_id": "shellyhtg3-old", "status": "active", "zone_id": "z1", "area_id": "a1"}
-PENDING = {"id": "s2", "hardware_id": "shellyhtg3-new", "status": "pending", "created_at": "2026-11-01T10:00:00Z"}
 REMOVED = {"id": "s3", "name": "Bed 3", "hardware_id": "shellyhtg3-gone", "status": "removed", "zone_id": "z1", "area_id": "a1"}
 
 
@@ -64,7 +63,7 @@ class RemoveSensorTests(unittest.TestCase):
             app = self.run_app([ACTIVE, REMOVED], admin=False)
         self.assertFalse(app.exception)
         self.assertFalse(any("Removed" in m.value for m in app.markdown))
-        self.assertEqual(buttons(app, "Remove") + buttons(app, "Replace hardware") + buttons(app, "Restore"), [])
+        self.assertEqual(buttons(app, "Remove") + buttons(app, "Restore"), [])
 
     def test_remove_asks_for_confirmation_then_posts(self):
         with patch("requests.get", side_effect=make_get([ACTIVE])), \
@@ -101,48 +100,6 @@ class RemoveSensorTests(unittest.TestCase):
             buttons(app, "Remove")[0].click().run()
             buttons(app, "Confirm remove")[0].click().run()
         self.assertIn("Could not remove this sensor. Try again.", [e.value for e in app.error])
-
-
-class ReplaceHardwareTests(unittest.TestCase):
-    def open_form(self, sensors):
-        app = AppTest.from_file(str(PAGE))
-        app.session_state["admin"] = True
-        app.run()
-        buttons(app, "Replace hardware")[0].click().run()
-        return app
-
-    def test_form_lists_pending_devices(self):
-        with patch("requests.get", side_effect=make_get([ACTIVE, PENDING])):
-            app = self.open_form([ACTIVE, PENDING])
-        self.assertFalse(app.exception)
-        self.assertIn("Replace hardware", app.subheader[0].value)
-        device = [s for s in app.selectbox if s.label == "New device"][0]
-        self.assertEqual(list(device.options), ["shellyhtg3-new"])
-        self.assertTrue(buttons(app, "Replace hardware")[0].disabled)
-
-    def test_no_pending_device_shows_warning(self):
-        with patch("requests.get", side_effect=make_get([ACTIVE])):
-            app = self.open_form([ACTIVE])
-        self.assertTrue(any("No new device is waiting" in w.value for w in app.warning))
-
-    def test_submit_posts_pending_sensor_id(self):
-        with patch("requests.get", side_effect=make_get([ACTIVE, PENDING])), \
-             patch("requests.post", return_value=Response(payload={"sensor": {"id": "s1"}})) as post:
-            app = self.open_form([ACTIVE, PENDING])
-            [s for s in app.selectbox if s.label == "New device"][0].set_value("s2").run()
-            buttons(app, "Replace hardware")[0].click().run()
-        self.assertFalse(app.exception)
-        self.assertTrue(post.call_args.args[0].endswith("/api/v1/sensors/s1/replace"))
-        self.assertEqual(post.call_args.kwargs["json"], {"pending_sensor_id": "s2"})
-        self.assertNotIn("replacing_sensor_id", app.session_state)
-        self.assertIn("All Sensors", app.subheader[0].value)
-
-    def test_back_returns_to_list(self):
-        with patch("requests.get", side_effect=make_get([ACTIVE, PENDING])):
-            app = self.open_form([ACTIVE, PENDING])
-            buttons(app, "← Back to sensors")[0].click().run()
-        self.assertNotIn("replacing_sensor_id", app.session_state)
-        self.assertIn("All Sensors", app.subheader[0].value)
 
 
 if __name__ == "__main__":

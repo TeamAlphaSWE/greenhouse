@@ -347,7 +347,7 @@ def test_remove_sensor_invalid_id_returns_400(client, admin_headers):
     assert response.status_code == 400
 
 
-@pytest.mark.parametrize("action", ["remove", "restore", "replace"])
+@pytest.mark.parametrize("action", ["remove", "restore"])
 def test_sensor_admin_actions_non_admin_returns_403(app, client, action):
     sensor_id = _insert_active_sensor(app)
 
@@ -360,7 +360,7 @@ def test_sensor_admin_actions_non_admin_returns_403(app, client, action):
     assert response.status_code == 403
 
 
-@pytest.mark.parametrize("action", ["remove", "restore", "replace"])
+@pytest.mark.parametrize("action", ["remove", "restore"])
 def test_sensor_admin_actions_without_token_returns_401(app, client, action):
     sensor_id = _insert_active_sensor(app)
 
@@ -395,156 +395,3 @@ def test_restore_sensor_not_removed_returns_409(app, client, admin_headers):
     response = client.post(f"/api/v1/sensors/{sensor_id}/restore", headers=admin_headers)
 
     assert response.status_code == 409
-
-
-def test_replace_sensor_hardware(app, client, admin_headers):
-    old_id = _insert_active_sensor(app)
-    pending_id = _insert_pending_sensor(app)
-    with app.app_context():
-        get_collection("sensor_data").insert_many([
-            {"sensor_id": old_id, "timestamp": datetime(2026, 10, 2, tzinfo=timezone.utc), "values": []},
-            {"sensor_id": pending_id, "timestamp": datetime(2026, 10, 5, tzinfo=timezone.utc), "values": []},
-            {"sensor_id": pending_id, "timestamp": datetime(2026, 10, 6, tzinfo=timezone.utc), "values": []},
-        ])
-
-    response = client.post(
-        f"/api/v1/sensors/{old_id}/replace",
-        json={"pending_sensor_id": str(pending_id)},
-        headers=admin_headers,
-    )
-    body = response.get_json()
-
-    assert response.status_code == 200
-    assert body["readings_moved"] == 2
-    assert body["sensor"]["hardware_id"] == "shellyhtg3-e4b3233085e8"
-    assert body["sensor"]["name"] == "Flower Bed 1"
-    with app.app_context():
-        assert get_collection("sensors").find_one({"_id": pending_id}) is None
-        assert get_collection("sensor_data").count_documents({"sensor_id": old_id}) == 3
-
-
-def test_replace_sensor_hardware_then_reading_goes_to_old_sensor(app, client, admin_headers):
-    old_id = _insert_active_sensor(app)
-    pending_id = _insert_pending_sensor(app)
-    client.post(
-        f"/api/v1/sensors/{old_id}/replace",
-        json={"pending_sensor_id": str(pending_id)},
-        headers=admin_headers,
-    )
-
-    response = client.post(
-        "/api/v1/sensor_data",
-        json={"hardware_id": "shellyhtg3-e4b3233085e8", "values": [{"type": "temperature", "value": 21}]},
-        headers={"Authorization": "Bearer test-gateway-token"},
-    )
-
-    assert response.status_code == 201
-    with app.app_context():
-        assert get_collection("sensors").count_documents({}) == 1
-        assert get_collection("sensor_data").count_documents({"sensor_id": old_id}) == 1
-
-
-def test_replace_sensor_hardware_restores_removed_sensor(app, client, admin_headers):
-    old_id = _insert_removed_sensor(app)
-    pending_id = _insert_pending_sensor(app)
-
-    response = client.post(
-        f"/api/v1/sensors/{old_id}/replace",
-        json={"pending_sensor_id": str(pending_id)},
-        headers=admin_headers,
-    )
-
-    assert response.status_code == 200
-    assert response.get_json()["sensor"]["status"] == "active"
-
-
-def test_replace_sensor_hardware_target_pending_returns_409(app, client, admin_headers):
-    target_id = _insert_pending_sensor(app)
-    with app.app_context():
-        other_id = get_collection("sensors").insert_one({"hardware_id": "x", "status": "pending"}).inserted_id
-
-    response = client.post(
-        f"/api/v1/sensors/{target_id}/replace",
-        json={"pending_sensor_id": str(other_id)},
-        headers=admin_headers,
-    )
-
-    assert response.status_code == 409
-
-
-@pytest.mark.parametrize("body", [{}, {"pending_sensor_id": "nope"}, {"pending_sensor_id": None}])
-def test_replace_sensor_hardware_bad_pending_id_returns_400(app, client, admin_headers, body):
-    old_id = _insert_active_sensor(app)
-
-    response = client.post(f"/api/v1/sensors/{old_id}/replace", json=body, headers=admin_headers)
-
-    assert response.status_code == 400
-
-
-def test_replace_sensor_hardware_same_id_returns_400(app, client, admin_headers):
-    old_id = _insert_active_sensor(app)
-
-    response = client.post(
-        f"/api/v1/sensors/{old_id}/replace",
-        json={"pending_sensor_id": str(old_id)},
-        headers=admin_headers,
-    )
-
-    assert response.status_code == 400
-
-
-def test_replace_sensor_hardware_with_active_sensor_returns_400(app, client, admin_headers):
-    old_id = _insert_active_sensor(app)
-    other_id = _insert_active_sensor(app, hardware_id="shellyhtg3-other", name="Bed 2")
-
-    response = client.post(
-        f"/api/v1/sensors/{old_id}/replace",
-        json={"pending_sensor_id": str(other_id)},
-        headers=admin_headers,
-    )
-
-    assert response.status_code == 400
-    with app.app_context():
-        assert get_collection("sensors").count_documents({}) == 2
-
-
-def test_replace_sensor_hardware_unknown_sensor_returns_404(app, client, admin_headers):
-    pending_id = _insert_pending_sensor(app)
-
-    response = client.post(
-        f"/api/v1/sensors/{ObjectId()}/replace",
-        json={"pending_sensor_id": str(pending_id)},
-        headers=admin_headers,
-    )
-
-    assert response.status_code == 404
-
-
-def test_replace_sensor_hardware_invalid_json_returns_400(app, client, admin_headers):
-    old_id = _insert_active_sensor(app)
-
-    response = client.post(
-        f"/api/v1/sensors/{old_id}/replace",
-        data="nope", content_type="application/json",
-        headers=admin_headers,
-    )
-
-    assert response.status_code == 400
-
-
-def test_replace_sensor_hardware_database_error_returns_500(app, client, monkeypatch, admin_headers):
-    old_id = _insert_active_sensor(app)
-    pending_id = _insert_pending_sensor(app)
-
-    def fail(*args, **kwargs):
-        raise PyMongoError("database is down")
-
-    monkeypatch.setattr(sensors, "get", fail)
-
-    response = client.post(
-        f"/api/v1/sensors/{old_id}/replace",
-        json={"pending_sensor_id": str(pending_id)},
-        headers=admin_headers,
-    )
-
-    assert response.status_code == 500

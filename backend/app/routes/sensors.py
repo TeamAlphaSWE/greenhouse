@@ -152,48 +152,6 @@ def restore_sensor(sensor_id):
     return jsonify({"sensor": updated})
 
 
-@sensors.post("/<sensor_id>/replace")
-@require_auth
-def replace_sensor_hardware(sensor_id):
-    error = _check_admin_and_id(sensor_id)
-    if error:
-        return error
-
-    data = request.get_json(silent=True)
-    if not isinstance(data, dict):
-        return jsonify({"error": "Invalid JSON"}), 400
-
-    pending_id = data.get("pending_sensor_id")
-    if sensor_repository._to_object_id(pending_id) is None:
-        return jsonify({"error": "pending_sensor_id is required"}), 400
-    if pending_id == sensor_id:
-        return jsonify({"error": "pending_sensor_id must be a different sensor"}), 400
-
-    try:
-        sensor = sensor_repository.get(sensor_id)
-        if sensor is None:
-            return jsonify({"error": "Sensor not found"}), 404
-        if not sensor.get("area_id"):
-            return jsonify({"error": "Only an activated sensor can get new hardware"}), 409
-
-        pending = sensor_repository.get(pending_id)
-        if pending is None or pending.get("status") != "pending":
-            return jsonify({"error": "pending_sensor_id must be a pending sensor"}), 400
-
-        moved = sensor_data_repository.move_readings(pending_id, sensor_id)
-        sensor_repository.delete(pending_id)
-        updated = sensor_repository.update(sensor_id, {
-            "hardware_id": pending["hardware_id"],
-            "status": "active",
-            "updated_at": datetime.now(timezone.utc),
-        })
-    except PyMongoError:
-        current_app.logger.exception("Failed to replace sensor hardware")
-        return jsonify({"error": "Unexpected server error"}), 500
-
-    return jsonify({"sensor": updated, "readings_moved": moved})
-
-
 def _check_admin_and_id(sensor_id):
     if g.user.get("admin") is not True:
         return jsonify({"error": "Admin access required"}), 403
