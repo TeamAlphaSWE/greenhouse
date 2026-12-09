@@ -17,6 +17,7 @@ credits=st.Page("views/credits.py", title="Credits")
 zones=st.Page("views/zones.py", title="Zones")
 thresholds=st.Page("views/thresholds.py", title="Thresholds")
 change_password=st.Page("views/change_pass.py")
+add_user=st.Page("views/add_user.py")
 
 if not st.session_state.get("logged_in", False):
     nav = st.navigation(
@@ -26,7 +27,7 @@ if not st.session_state.get("logged_in", False):
 else:
     visible_pages = [landing, sensors_page, zones, alert, report, ask, settings, thresholds, credits]
     nav = st.navigation(
-        [*visible_pages, change_password],
+        [*visible_pages, change_password, add_user],
         position="hidden"
     )
     with st.sidebar:
@@ -74,4 +75,4 @@ if st.session_state.get("_last_page") != nav.title:
     st.session_state.pop("activating_sensor_id", None)
 st.session_state["_last_page"] = nav.title
 
-nav.run()
+nav.run()

@@ -4,6 +4,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.auth import issue_token, require_auth
 from app.repositories.users import users as user_repository
+from app.routes.settings import DEFAULT_SETTINGS
 
 auth = Blueprint("auth", __name__, url_prefix="/api/v1")
 
@@ -86,6 +87,42 @@ def admin_reset_password():
         return jsonify({"error": "Unexpected server error"}), 500
 
     return jsonify({"message": "Password reset"})
+
+
+@auth.post("/admin/users")
+@require_auth
+def admin_create_user():
+    if g.user.get("admin") is not True:
+        return jsonify({"error": "Admin access required"}), 403
+
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Invalid JSON"}), 400
+
+    username = data.get("username")
+    password = data.get("password")
+    admin = data.get("admin", False)
+    if not isinstance(username, str) or not username.strip() or not isinstance(password, str) or not password:
+        return jsonify({"error": "username and password are required"}), 400
+    if not isinstance(admin, bool):
+        return jsonify({"error": "admin must be a boolean"}), 400
+
+    username = username.strip()
+    password_hash = generate_password_hash(password, method="pbkdf2:sha256")
+
+    try:
+        if user_repository.find_by_username(username) is not None:
+            return jsonify({"error": "Username already exists"}), 409
+        user = user_repository.create_user(username, password_hash, admin, DEFAULT_SETTINGS)
+    except PyMongoError:
+        current_app.logger.exception("Failed to create user")
+        return jsonify({"error": "Unexpected server error"}), 500
+
+    return jsonify({"user": {
+        "id": user["id"],
+        "username": user["username"],
+        "admin": user["admin"],
+    }}), 201
 
 
 @auth.get("/me")
