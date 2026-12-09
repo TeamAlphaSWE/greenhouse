@@ -1,5 +1,5 @@
 from flask import Blueprint, current_app, g, jsonify, request
-from pymongo.errors import PyMongoError
+from pymongo.errors import DuplicateKeyError, PyMongoError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from app.auth import issue_token, require_auth
@@ -107,13 +107,15 @@ def admin_create_user():
     if not isinstance(admin, bool):
         return jsonify({"error": "admin must be a boolean"}), 400
 
-    username = username.strip()
+    username = username.strip().lower()
     password_hash = generate_password_hash(password, method="pbkdf2:sha256")
 
     try:
         if user_repository.find_by_username(username) is not None:
             return jsonify({"error": "Username already exists"}), 409
         user = user_repository.create_user(username, password_hash, admin, DEFAULT_SETTINGS)
+    except DuplicateKeyError:
+        return jsonify({"error": "Username already exists"}), 409
     except PyMongoError:
         current_app.logger.exception("Failed to create user")
         return jsonify({"error": "Unexpected server error"}), 500

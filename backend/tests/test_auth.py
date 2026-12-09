@@ -1,6 +1,6 @@
 from bson import ObjectId
 from flask import g, jsonify
-from pymongo.errors import PyMongoError
+from pymongo.errors import DuplicateKeyError, PyMongoError
 from werkzeug.security import generate_password_hash
 import pytest
 
@@ -492,3 +492,51 @@ def test_admin_create_user_database_error_returns_500(app, client, monkeypatch):
 
     assert response.status_code == 500
     assert response.get_json() == {"error": "Unexpected server error"}
+
+
+def test_admin_create_user_lowercases_username(app, client):
+    admin = seed_user(app, username="admin", password="admin-pass", admin=True)
+
+    response = client.post(
+        "/api/v1/admin/users",
+        json={"username": "  JDoe ", "password": "pw"},
+        headers=_auth_header(app, admin),
+    )
+
+    assert response.status_code == 201
+    assert response.get_json()["user"]["username"] == "jdoe"
+    assert _stored_user(app, "jdoe") is not None
+    login = client.post("/api/v1/login", json={"username": "jdoe", "password": "pw"})
+    assert login.status_code == 200
+
+
+def test_admin_create_user_rejects_duplicate_with_different_case(app, client):
+    admin = seed_user(app, username="admin", password="admin-pass", admin=True)
+    seed_user(app, username="jdoe", password="old-pass")
+
+    response = client.post(
+        "/api/v1/admin/users",
+        json={"username": "JDOE", "password": "pw"},
+        headers=_auth_header(app, admin),
+    )
+
+    assert response.status_code == 409
+    assert response.get_json() == {"error": "Username already exists"}
+
+
+def test_admin_create_user_database_duplicate_key_returns_409(app, client, monkeypatch):
+    admin = seed_user(app, username="admin", password="admin-pass", admin=True)
+
+    def fail(*args, **kwargs):
+        raise DuplicateKeyError("E11000 duplicate key error")
+
+    monkeypatch.setattr(users, "create_user", fail)
+
+    response = client.post(
+        "/api/v1/admin/users",
+        json={"username": "jdoe", "password": "pw"},
+        headers=_auth_header(app, admin),
+    )
+
+    assert response.status_code == 409
+    assert response.get_json() == {"error": "Username already exists"}
