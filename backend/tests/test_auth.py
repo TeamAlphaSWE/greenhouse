@@ -1,6 +1,6 @@
 from bson import ObjectId
 from flask import g, jsonify
-from pymongo.errors import PyMongoError
+from pymongo.errors import DuplicateKeyError, PyMongoError
 from werkzeug.security import generate_password_hash
 import pytest
 
@@ -377,3 +377,166 @@ def test_me_token_for_deleted_user_returns_401(app, client):
 
     assert response.status_code == 401
     assert response.get_json() == {"error": "Missing or invalid Authorization header"}
+
+
+def _stored_user(app, username):
+    with app.app_context():
+        return get_collection("users").find_one({"username": username})
+
+
+def test_admin_create_user_succeeds_and_new_user_logs_in(app, client):
+    admin = seed_user(app, username="admin", password="admin-pass", admin=True)
+
+    response = client.post(
+        "/api/v1/admin/users",
+        json={"username": "jdoe", "password": "Tr0wel-Sprout-42", "admin": False},
+        headers=_auth_header(app, admin),
+    )
+
+    assert response.status_code == 201
+    body = response.get_json()["user"]
+    assert body["username"] == "jdoe"
+    assert body["admin"] is False
+    stored = _stored_user(app, "jdoe")
+    assert stored["password_hash"].startswith("pbkdf2:sha256")
+    assert stored["settings"] == {
+        "temperature_unit": "°C",
+        "alerts_enabled": True,
+        "email_alerts_enabled": False,
+        "notification_email": None,
+    }
+    login = client.post("/api/v1/login", json={"username": "jdoe", "password": "Tr0wel-Sprout-42"})
+    assert login.status_code == 200
+
+
+def test_admin_create_user_can_grant_admin(app, client):
+    admin = seed_user(app, username="admin", password="admin-pass", admin=True)
+
+    response = client.post(
+        "/api/v1/admin/users",
+        json={"username": "boss", "password": "pw", "admin": True},
+        headers=_auth_header(app, admin),
+    )
+
+    assert response.status_code == 201
+    assert _stored_user(app, "boss")["admin"] is True
+
+
+def test_admin_create_user_rejects_duplicate_username(app, client):
+    admin = seed_user(app, username="admin", password="admin-pass", admin=True)
+    seed_user(app, username="jdoe", password="old-pass")
+
+    response = client.post(
+        "/api/v1/admin/users",
+        json={"username": "jdoe", "password": "new-pass"},
+        headers=_auth_header(app, admin),
+    )
+
+    assert response.status_code == 409
+    assert response.get_json() == {"error": "Username already exists"}
+    with app.app_context():
+        assert get_collection("users").count_documents({"username": "jdoe"}) == 1
+
+
+def test_admin_create_user_non_admin_returns_403(app, client):
+    caller = seed_user(app, username="alice", password="correct-horse")
+
+    response = client.post(
+        "/api/v1/admin/users",
+        json={"username": "jdoe", "password": "pw"},
+        headers=_auth_header(app, caller),
+    )
+
+    assert response.status_code == 403
+    assert response.get_json() == {"error": "Admin access required"}
+    assert _stored_user(app, "jdoe") is None
+
+
+def test_admin_create_user_requires_auth(app, client):
+    response = client.post("/api/v1/admin/users", json={"username": "jdoe", "password": "pw"})
+
+    assert response.status_code == 401
+    assert _stored_user(app, "jdoe") is None
+
+
+@pytest.mark.parametrize("body, error", [
+    ({"password": "pw"}, "username and password are required"),
+    ({"username": "jdoe"}, "username and password are required"),
+    ({"username": "   ", "password": "pw"}, "username and password are required"),
+    ({"username": "jdoe", "password": ""}, "username and password are required"),
+    ({"username": "jdoe", "password": "pw", "admin": "yes"}, "admin must be a boolean"),
+])
+def test_admin_create_user_validation_returns_400(app, client, body, error):
+    admin = seed_user(app, username="admin", password="admin-pass", admin=True)
+
+    response = client.post("/api/v1/admin/users", json=body, headers=_auth_header(app, admin))
+
+    assert response.status_code == 400
+    assert response.get_json() == {"error": error}
+    assert _stored_user(app, "jdoe") is None
+
+
+def test_admin_create_user_database_error_returns_500(app, client, monkeypatch):
+    admin = seed_user(app, username="admin", password="admin-pass", admin=True)
+
+    def fail(*args, **kwargs):
+        raise PyMongoError("database is down")
+
+    monkeypatch.setattr(users, "create_user", fail)
+
+    response = client.post(
+        "/api/v1/admin/users",
+        json={"username": "jdoe", "password": "pw"},
+        headers=_auth_header(app, admin),
+    )
+
+    assert response.status_code == 500
+    assert response.get_json() == {"error": "Unexpected server error"}
+
+
+def test_admin_create_user_lowercases_username(app, client):
+    admin = seed_user(app, username="admin", password="admin-pass", admin=True)
+
+    response = client.post(
+        "/api/v1/admin/users",
+        json={"username": "  JDoe ", "password": "pw"},
+        headers=_auth_header(app, admin),
+    )
+
+    assert response.status_code == 201
+    assert response.get_json()["user"]["username"] == "jdoe"
+    assert _stored_user(app, "jdoe") is not None
+    login = client.post("/api/v1/login", json={"username": "jdoe", "password": "pw"})
+    assert login.status_code == 200
+
+
+def test_admin_create_user_rejects_duplicate_with_different_case(app, client):
+    admin = seed_user(app, username="admin", password="admin-pass", admin=True)
+    seed_user(app, username="jdoe", password="old-pass")
+
+    response = client.post(
+        "/api/v1/admin/users",
+        json={"username": "JDOE", "password": "pw"},
+        headers=_auth_header(app, admin),
+    )
+
+    assert response.status_code == 409
+    assert response.get_json() == {"error": "Username already exists"}
+
+
+def test_admin_create_user_database_duplicate_key_returns_409(app, client, monkeypatch):
+    admin = seed_user(app, username="admin", password="admin-pass", admin=True)
+
+    def fail(*args, **kwargs):
+        raise DuplicateKeyError("E11000 duplicate key error")
+
+    monkeypatch.setattr(users, "create_user", fail)
+
+    response = client.post(
+        "/api/v1/admin/users",
+        json={"username": "jdoe", "password": "pw"},
+        headers=_auth_header(app, admin),
+    )
+
+    assert response.status_code == 409
+    assert response.get_json() == {"error": "Username already exists"}
