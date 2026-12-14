@@ -149,21 +149,35 @@ def build_blocks(filter_by, choice, zones, sensors, start, end, unit, include_ai
 def show_number(value):
     return "—" if value is None else fmt(value)
 
+def ai_summary_text(report, block):
+    """A block's own summary if it has one, else the report-level one (the
+    all-zones case: one summary for the whole report, not per zone)."""
+    if block["show_ai_summary"]:
+        return block["ai_summary"] or AI_SUMMARY_UNAVAILABLE
+    if report["include_ai_summary"]:
+        return report["ai_summary"] or AI_SUMMARY_UNAVAILABLE
+    return None
 
 def report_frame(report):
     unit = report["unit"]
-    return pd.DataFrame([{
-        "Period": report["period"],
-        report["filter_by"]: b["name"],
-        "Alerts": b["alerts"],
-        f"Temperature avg ({unit})": b["temperature"]["avg"],
-        f"Temperature min ({unit})": b["temperature"]["min"],
-        f"Temperature max ({unit})": b["temperature"]["max"],
-        "Humidity avg (%)": b["humidity"]["avg"],
-        "Humidity min (%)": b["humidity"]["min"],
-        "Humidity max (%)": b["humidity"]["max"],
-        "Note": NO_READINGS if b["message"] else "",
-    } for b in report["blocks"]])
+    rows = []
+    for b in report["blocks"]:
+        row = {
+            "Period": report["period"],
+            report["filter_by"]: b["name"],
+            "Alerts": b["alerts"],
+            f"Temperature avg ({unit})": b["temperature"]["avg"],
+            f"Temperature min ({unit})": b["temperature"]["min"],
+            f"Temperature max ({unit})": b["temperature"]["max"],
+            "Humidity avg (%)": b["humidity"]["avg"],
+            "Humidity min (%)": b["humidity"]["min"],
+            "Humidity max (%)": b["humidity"]["max"],
+            "Note": NO_READINGS if b["message"] else "",
+        }
+        if report["include_ai_summary"]:
+            row["AI Summary"] = ai_summary_text(report, b)
+        rows.append(row)
+    return pd.DataFrame(rows)
 
 
 def report_csv(report):
@@ -257,6 +271,8 @@ def show_filters(zones, sensors):
     return {"period": period, "start": start, "end": end, "tz": tz,
             "filter_by": filter_by, "choice": choice, "choice_name": names[choice],
             "include_ai_summary": include_ai_summary}
+
+
 
 
 def show_results(report):
