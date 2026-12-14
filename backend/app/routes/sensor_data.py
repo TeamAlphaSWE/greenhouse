@@ -8,6 +8,7 @@ from app.repositories.sensor_data import sensor_data as sensor_data_repository
 from app.repositories.sensors import sensors as sensor_repository
 from app.repositories.users import users as user_repository
 from app.repositories.zones import zones as zone_repository
+from app.services.alert_explanation import generate_for_alert
 
 sensor_data = Blueprint("sensor_data", __name__, url_prefix="/api/v1/sensor_data")
 
@@ -106,7 +107,7 @@ def _check_alerts(sensor, values):
             continue
 
         if value["value"] < min_value or value["value"] > max_value:
-            alert_repository.create({
+            alert = alert_repository.create({
                 "sensor_id": sensor_repository._to_object_id(sensor["id"]),
                 "zone_id": zone_repository._to_object_id(zone["id"]),
                 "area_id": area_id,
@@ -118,6 +119,7 @@ def _check_alerts(sensor, values):
                 ),
                 "created_at": datetime.now(timezone.utc),
             })
+            generate_for_alert(alert)
 
 
 def _validate_reading(data):

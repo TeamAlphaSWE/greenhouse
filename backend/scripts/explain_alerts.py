@@ -21,36 +21,22 @@ An alert is only ever processed once - explanation_status is set to
 persistently failing provider doesn't retry the same backlog forever. The
 exception is when the AI service isn't configured at all: pending alerts
 are left untouched so they're picked up once it is.
+
+
+New alerts request an explanation immediately using the same bounded
+ThreadPoolExecutor pattern as Reports. This scheduled worker remains as a
+fallback for timed-out or previously pending alerts.
+
+Successful, skipped, and failed attempts are recorded on the alert. Timed-out
+or unconfigured alerts remain pending for a later scheduled attempt.
 """
 import logging
-from datetime import timedelta
 
 from app import create_app
 from app.repositories.alerts import alerts as alert_repository
-from app.services.explanation_context import build_context
-from app.services.explanation_prompt import build_messages
+from app.services.alert_explanation import generate_for_alert
 
 logger = logging.getLogger(__name__)
-
-
-def _last_explained_at(sensor_id, alert_type):
-    previous = alert_repository.find(
-        {"sensor_id": sensor_id, "type": alert_type, "explanation_status": "complete"},
-        sort=[("created_at", -1)], limit=1,
-    )
-    return previous[0]["created_at"] if previous else None
-
-
-def _explain(ai_service, alert):
-    context = build_context(alert)
-    if context is None:
-        logger.warning("Alert %s: sensor/zone/area no longer exists; skipping", alert["id"])
-        return None
-    try:
-        return ai_service.invoke(build_messages(context))
-    except RuntimeError:
-        logger.exception("Failed to generate explanation for alert %s", alert["id"])
-        return None
 
 
 def run(app):
@@ -67,37 +53,22 @@ def run(app):
             logger.warning("AI service is not configured; skipping alert explanations")
             return
 
-        cooldown = timedelta(minutes=app.config["ALERT_EXPLANATION_COOLDOWN_MINUTES"])
-        last_explained_at = {}
-        generated = skipped = failed = 0
+        generated = skipped = failed = pending = 0
 
         for alert in pending_alerts:
-            key = (alert["sensor_id"], alert["type"])
-            if key not in last_explained_at:
-                last_explained_at[key] = _last_explained_at(*key)
-            previous = last_explained_at[key]
-
-            if previous is not None and alert["created_at"] - previous < cooldown:
-                alert_repository.update(alert["id"], {"explanation_status": "skipped"})
+            status = generate_for_alert(alert, ai_service)
+            if status == "skipped":
                 skipped += 1
-                continue
-
-            causes = _explain(ai_service, alert)
-            if causes is None:
-                alert_repository.update(alert["id"], {"explanation_status": "failed"})
+            elif status == "failed":
                 failed += 1
-                continue
-
-            alert_repository.update(alert["id"], {
-                "explanation": causes,
-                "explanation_status": "complete",
-            })
-            last_explained_at[key] = alert["created_at"]
-            generated += 1
+            elif status == "pending":
+                pending += 1
+            elif status == "complete":
+                generated += 1
 
         logger.info(
-            "Explained %d alert(s), skipped %d (cooldown), failed %d",
-            generated, skipped, failed,
+            "Explained %d alert(s), skipped %d (cooldown), failed %d, pending %d",
+            generated, skipped, failed, pending,
         )
 
 

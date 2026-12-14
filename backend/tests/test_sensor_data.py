@@ -1,4 +1,6 @@
 from datetime import datetime, timezone
+from threading import Event
+from unittest.mock import MagicMock
 
 from bson import ObjectId
 from pymongo.errors import PyMongoError
@@ -292,6 +294,63 @@ def test_create_sensor_data_creates_alert_for_out_of_range_value(app, client):
     assert "zone_id" in alert
     assert "message" in alert
     assert "created_at" in alert
+
+
+def test_create_sensor_data_generates_alert_explanation(app, client, monkeypatch):
+    body = valid_reading()
+    sensor_id, _ = _active_sensor_in_area(app, body["hardware_id"])
+    body["values"] = [{"type": "temperature", "value": 32.0}]
+    ai_service = MagicMock()
+    ai_service.invoke.return_value = "The temperature may be high due to direct sun."
+    monkeypatch.setitem(app.extensions, "ai_service", ai_service)
+
+    response = client.post("/api/v1/sensor_data", headers=GATEWAY_HEADERS, json=body)
+
+    assert response.status_code == 201
+    with app.app_context():
+        alert = get_collection("alerts").find_one({"sensor_id": ObjectId(sensor_id)})
+    assert alert["explanation"] == "The temperature may be high due to direct sun."
+    assert alert["explanation_status"] == "complete"
+    ai_service.invoke.assert_called_once()
+
+
+def test_create_sensor_data_explanation_timeout_leaves_alert_pending(
+    app, client, monkeypatch
+):
+    body = valid_reading()
+    sensor_id, _ = _active_sensor_in_area(app, body["hardware_id"])
+    body["values"] = [{"type": "temperature", "value": 32.0}]
+    app.config["REPORT_SUMMARY_DEADLINE_SECONDS"] = 0.02
+    started = Event()
+    release = Event()
+    finished = Event()
+    ai_service = MagicMock()
+
+    def slow_invoke(_messages):
+        started.set()
+        release.wait(timeout=2)
+        finished.set()
+        return "The temperature may be high due to direct sun."
+
+    ai_service.invoke.side_effect = slow_invoke
+    monkeypatch.setitem(app.extensions, "ai_service", ai_service)
+
+    try:
+        response = client.post(
+            "/api/v1/sensor_data",
+            headers=GATEWAY_HEADERS,
+            json=body,
+        )
+        assert response.status_code == 201
+        assert started.wait(timeout=1)
+    finally:
+        release.set()
+
+    assert finished.wait(timeout=1)
+    with app.app_context():
+        alert = get_collection("alerts").find_one({"sensor_id": ObjectId(sensor_id)})
+    assert "explanation" not in alert
+    assert "explanation_status" not in alert
 
 
 def test_create_sensor_data_no_alert_for_in_range_value(app, client):

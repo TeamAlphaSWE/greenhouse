@@ -25,7 +25,12 @@ def build_context(alert, now=None):
     if area is None:
         return None
 
-    history = sensor_history(sensor["name"], hours=RECENT_HISTORY_HOURS, now=now, sensor=sensor) or {}
+    history = sensor_history(
+        sensor.get("name"),
+        hours=RECENT_HISTORY_HOURS,
+        now=now,
+        sensor=sensor,
+    ) or {}
 
     return {
         "zone_name": zone.get("name"),
