@@ -1,5 +1,4 @@
 from datetime import datetime, timezone
-from threading import Event
 from unittest.mock import MagicMock
 
 from bson import ObjectId
@@ -8,6 +7,7 @@ import pytest
 
 from app.auth import issue_token
 from app.db import get_collection
+from app.services.ai_service import AITimeoutError
 from app.repositories.sensor_data import sensor_data
 from app.repositories.sensors import sensors
 from app.repositories.users import users
@@ -320,33 +320,13 @@ def test_create_sensor_data_explanation_timeout_leaves_alert_pending(
     body = valid_reading()
     sensor_id, _ = _active_sensor_in_area(app, body["hardware_id"])
     body["values"] = [{"type": "temperature", "value": 32.0}]
-    app.config["REPORT_SUMMARY_DEADLINE_SECONDS"] = 0.02
-    started = Event()
-    release = Event()
-    finished = Event()
     ai_service = MagicMock()
-
-    def slow_invoke(_messages):
-        started.set()
-        release.wait(timeout=2)
-        finished.set()
-        return "The temperature may be high due to direct sun."
-
-    ai_service.invoke.side_effect = slow_invoke
+    ai_service.invoke.side_effect = AITimeoutError("LLM request timed out")
     monkeypatch.setitem(app.extensions, "ai_service", ai_service)
 
-    try:
-        response = client.post(
-            "/api/v1/sensor_data",
-            headers=GATEWAY_HEADERS,
-            json=body,
-        )
-        assert response.status_code == 201
-        assert started.wait(timeout=1)
-    finally:
-        release.set()
+    response = client.post("/api/v1/sensor_data", headers=GATEWAY_HEADERS, json=body)
 
-    assert finished.wait(timeout=1)
+    assert response.status_code == 201
     with app.app_context():
         alert = get_collection("alerts").find_one({"sensor_id": ObjectId(sensor_id)})
     assert "explanation" not in alert

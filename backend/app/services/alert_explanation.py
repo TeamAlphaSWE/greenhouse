@@ -1,20 +1,15 @@
 import logging
-from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
 from datetime import timedelta
 
 from flask import current_app
 
 from app.repositories.alerts import alerts as alert_repository
+from app.services.ai_service import AITimeoutError
 from app.services.explanation_context import build_context
 from app.services.explanation_prompt import build_messages
 
 
 logger = logging.getLogger(__name__)
-
-_explanation_executor = ThreadPoolExecutor(
-    max_workers=4,
-    thread_name_prefix="alert-explanation",
-)
 
 
 def generate_for_alert(alert, ai_service=None):
@@ -44,11 +39,13 @@ def generate_for_alert(alert, ai_service=None):
         alert_repository.update(alert["id"], {"explanation_status": "skipped"})
         return "skipped"
 
-    if previous and alert["created_at"] - previous[0]["created_at"] < cooldown:
-        alert_repository.update(alert["id"], {"explanation_status": "skipped"})
+    claimed = alert_repository.update(
+        alert["id"],
+        {"explanation_status": "in_progress"},
+        only_if={"explanation_status": {"$exists": False}},
+    )
+    if claimed is None:
         return "skipped"
-    
-    alert_repository.update(alert["id"], {"explanation_status": "in_progress"})
 
     context = build_context(alert)
     # Fail explicitly when the alert lacks the sensor, zone, or area data needed for grounding.
@@ -61,7 +58,10 @@ def generate_for_alert(alert, ai_service=None):
 
     try:
         explanation = ai_service.invoke(build_messages(context), timeout=deadline)
-
+    except AITimeoutError:
+        logger.warning("Alert %s explanation missed its %ss deadline", alert["id"], deadline)
+        alert_repository.unset(alert["id"], ["explanation_status"])
+        return "pending"
     except RuntimeError:
         logger.exception("Failed to generate explanation for alert %s", alert["id"])
         alert_repository.update(alert["id"], {"explanation_status": "failed"})
