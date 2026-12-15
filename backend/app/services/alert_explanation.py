@@ -7,7 +7,7 @@ from flask import current_app
 from app.repositories.alerts import alerts as alert_repository
 from app.services.explanation_context import build_context
 from app.services.explanation_prompt import build_messages
-from frontend.views import alert
+
 
 logger = logging.getLogger(__name__)
 
