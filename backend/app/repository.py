@@ -49,13 +49,22 @@ class Repository:
         result = self.collection.insert_one(document)
         return self._to_entity({**document, "_id": result.inserted_id})
 
-    def update(self, id: str, changes: dict) -> dict | None:
+    def update(self, id: str, changes: dict, only_if: dict | None = None) -> dict | None:
         oid = self._to_object_id(id)
         if oid is None:
             return None
         changes = {k: v for k, v in changes.items() if k != "id"}
         doc = self.collection.find_one_and_update(
-            {"_id": oid}, {"$set": changes}, return_document=ReturnDocument.AFTER
+            {"_id": oid, **(only_if or {})}, {"$set": changes}, return_document=ReturnDocument.AFTER
+        )
+        return self._to_entity(doc)
+
+    def unset(self, id: str, fields: list[str]) -> dict | None:
+        oid = self._to_object_id(id)
+        if oid is None:
+            return None
+        doc = self.collection.find_one_and_update(
+            {"_id": oid}, {"$unset": {field: "" for field in fields}}, return_document=ReturnDocument.AFTER
         )
         return self._to_entity(doc)
 
