@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from unittest.mock import MagicMock
 
 from bson import ObjectId
 from pymongo.errors import PyMongoError
@@ -6,6 +7,7 @@ import pytest
 
 from app.auth import issue_token
 from app.db import get_collection
+from app.services.ai_service import AITimeoutError
 from app.repositories.sensor_data import sensor_data
 from app.repositories.sensors import sensors
 from app.repositories.users import users
@@ -292,6 +294,43 @@ def test_create_sensor_data_creates_alert_for_out_of_range_value(app, client):
     assert "zone_id" in alert
     assert "message" in alert
     assert "created_at" in alert
+
+
+def test_create_sensor_data_generates_alert_explanation(app, client, monkeypatch):
+    body = valid_reading()
+    sensor_id, _ = _active_sensor_in_area(app, body["hardware_id"])
+    body["values"] = [{"type": "temperature", "value": 32.0}]
+    ai_service = MagicMock()
+    ai_service.invoke.return_value = "The temperature may be high due to direct sun."
+    monkeypatch.setitem(app.extensions, "ai_service", ai_service)
+
+    response = client.post("/api/v1/sensor_data", headers=GATEWAY_HEADERS, json=body)
+
+    assert response.status_code == 201
+    with app.app_context():
+        alert = get_collection("alerts").find_one({"sensor_id": ObjectId(sensor_id)})
+    assert alert["explanation"] == "The temperature may be high due to direct sun."
+    assert alert["explanation_status"] == "complete"
+    ai_service.invoke.assert_called_once()
+
+
+def test_create_sensor_data_explanation_timeout_leaves_alert_pending(
+    app, client, monkeypatch
+):
+    body = valid_reading()
+    sensor_id, _ = _active_sensor_in_area(app, body["hardware_id"])
+    body["values"] = [{"type": "temperature", "value": 32.0}]
+    ai_service = MagicMock()
+    ai_service.invoke.side_effect = AITimeoutError("LLM request timed out")
+    monkeypatch.setitem(app.extensions, "ai_service", ai_service)
+
+    response = client.post("/api/v1/sensor_data", headers=GATEWAY_HEADERS, json=body)
+
+    assert response.status_code == 201
+    with app.app_context():
+        alert = get_collection("alerts").find_one({"sensor_id": ObjectId(sensor_id)})
+    assert "explanation" not in alert
+    assert "explanation_status" not in alert
 
 
 def test_create_sensor_data_no_alert_for_in_range_value(app, client):

@@ -19,6 +19,9 @@ def get_sensors(include_removed=False):
 def get_zones():
     return _get("/api/v1/zones").get("zones", [])
 
+def get_area_overview():
+    return _get("/api/v1/areas/overview").get("zones", [])
+
 def get_alerts():
     return _get("/api/v1/alerts").get("alerts", [])
 

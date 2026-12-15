@@ -1,3 +1,5 @@
+from urllib.parse import urlparse
+
 import streamlit as st
 import requests        # for making HTTP requests to the Flask local server
 from settings_api import get_settings, DEFAULT_SETTINGS
@@ -40,6 +42,11 @@ if not st.session_state.get("logged_in", False) and "_cookie_checked" not in st.
             st.session_state["_cookie_saved"] = True
 
 if not st.session_state.get("logged_in", False):
+    if "redirect_to" not in st.session_state:
+        path = urlparse(st.context.url or "").path.strip("/")
+        if path:
+            st.session_state["redirect_to"] = {"path": path, "query": dict(st.query_params)}
+
     nav = st.navigation(
         [login],
         position="hidden"
@@ -49,10 +56,25 @@ if not st.session_state.get("logged_in", False):
             clear_token()
 else:
     visible_pages = [landing, sensors_page, zones, alert, report, ask, settings, thresholds, credits]
+
     nav = st.navigation(
         [*visible_pages, change_password, add_user],
         position="hidden"
     )
+
+    redirect_to = st.session_state.get("redirect_to")
+    if redirect_to:
+        pages_by_path = {page.url_path: page for page in visible_pages}
+        target = pages_by_path.get(redirect_to["path"])
+        if target is None:
+            st.session_state.pop("redirect_to", None)
+        elif nav.url_path == target.url_path:
+            # st.switch_page() clears query_params as part of its own rerun, so they
+            # have to be restored here, on the pass that actually lands on the target.
+            st.query_params.update(redirect_to["query"])
+            st.session_state.pop("redirect_to", None)
+        else:
+            st.switch_page(target)
     with st.sidebar:
         if st.session_state.get("token") and not st.session_state.get("_cookie_saved"):
             save_token(st.session_state["token"])

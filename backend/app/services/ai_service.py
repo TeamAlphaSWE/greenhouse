@@ -18,6 +18,10 @@ class ToolsUnsupportedError(Exception):
     parameter, so invoke() can fall back to prompting for tool calls in
     plain text instead of raising straight to the caller."""
 
+class AITimeoutError(RuntimeError):
+    """Raised when a call misses its caller-supplied timeout, so callers that
+    want to retry a slow provider later can tell it apart from a hard failure."""
+
 ALLOWED_IMAGE_MIMES = {
     "image/jpeg",
     "image/png",
@@ -81,9 +85,9 @@ class AIService:
             store=False,
         )
 
-    def invoke(self, messages, tools=None):
+    def invoke(self, messages, tools=None, timeout=None):
         if not tools:
-            return self._call_model(self.model, messages).text()
+            return self._call_model(self.model, messages, timeout=timeout).text()
 
         try:
             return self._invoke_with_native_tools(messages, tools)
@@ -160,11 +164,12 @@ class AIService:
             return [messages[0], instructions, *messages[1:]]
         return [instructions, *messages]
 
-    def _call_model(self, model, messages):
+    def _call_model(self, model, messages, timeout=None):
+        kwargs = {"timeout": timeout} if timeout is not None else {}
         try:
-            return model.invoke(messages)
+            return model.invoke(messages, **kwargs)
         except APITimeoutError as error:
-            raise RuntimeError("LLM request timed out") from error
+            raise AITimeoutError("LLM request timed out") from error
         except APIConnectionError as error:
             raise RuntimeError("LLM provider is unavailable") from error
         except APIStatusError as error:
