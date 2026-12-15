@@ -11,6 +11,8 @@ other consumer and isn't shown anywhere, so persisting it would just be
 one more unit-locked number nobody reads. Only the AI's causal reasoning,
 grounded in that context but not restating it, is worth keeping.
 
+notify_alerts.py is. 
+
 An alert is only ever processed once - explanation_status is set to
 "complete", "skipped", or "failed" whether or not the attempt worked, so a
 persistently failing provider doesn't retry the same backlog forever. The

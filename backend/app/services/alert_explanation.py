@@ -44,6 +44,10 @@ def generate_for_alert(alert, ai_service=None):
         alert_repository.update(alert["id"], {"explanation_status": "skipped"})
         return "skipped"
 
+    if previous and alert["created_at"] - previous[0]["created_at"] < cooldown:
+        alert_repository.update(alert["id"], {"explanation_status": "skipped"})
+        return "skipped"
+    
     alert_repository.update(alert["id"], {"explanation_status": "in_progress"})
 
     context = build_context(alert)
@@ -54,7 +58,7 @@ def generate_for_alert(alert, ai_service=None):
         return "failed"
 
     deadline = current_app.config.get("REPORT_SUMMARY_DEADLINE_SECONDS", 8)
-    
+
     try:
         explanation = ai_service.invoke(build_messages(context), timeout=deadline)
 
