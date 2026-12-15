@@ -7,6 +7,7 @@ from flask import current_app
 from app.repositories.alerts import alerts as alert_repository
 from app.services.explanation_context import build_context
 from app.services.explanation_prompt import build_messages
+from frontend.views import alert
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +44,8 @@ def generate_for_alert(alert, ai_service=None):
         alert_repository.update(alert["id"], {"explanation_status": "skipped"})
         return "skipped"
 
+    alert_repository.update(alert["id"], {"explanation_status": "in_progress"})
+
     context = build_context(alert)
     # Fail explicitly when the alert lacks the sensor, zone, or area data needed for grounding.
     if context is None:
@@ -51,20 +54,10 @@ def generate_for_alert(alert, ai_service=None):
         return "failed"
 
     deadline = current_app.config.get("REPORT_SUMMARY_DEADLINE_SECONDS", 8)
-    future = _explanation_executor.submit(
-        ai_service.invoke,
-        build_messages(context),
-    )
+    
     try:
-        explanation = future.result(timeout=deadline)
-    except FutureTimeoutError:
-        future.cancel()
-        logger.warning(
-            "Alert %s explanation missed its %ss deadline",
-            alert["id"],
-            deadline,
-        )
-        return "pending"
+        explanation = ai_service.invoke(build_messages(context), timeout=deadline)
+
     except RuntimeError:
         logger.exception("Failed to generate explanation for alert %s", alert["id"])
         alert_repository.update(alert["id"], {"explanation_status": "failed"})

@@ -119,7 +119,10 @@ def _check_alerts(sensor, values):
                 ),
                 "created_at": datetime.now(timezone.utc),
             })
-            generate_for_alert(alert)
+            try:
+                generate_for_alert(alert)
+            except Exception:
+                current_app.logger.exception("Failed to generate explanation for alert %s", alert["id"])
 
 
 def _validate_reading(data):

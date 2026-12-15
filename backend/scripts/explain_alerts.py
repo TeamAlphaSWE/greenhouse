@@ -11,11 +11,6 @@ other consumer and isn't shown anywhere, so persisting it would just be
 one more unit-locked number nobody reads. Only the AI's causal reasoning,
 grounded in that context but not restating it, is worth keeping.
 
-Run on a schedule (see deploy/systemd/greenhouse-explain.*), the same way
-notify_alerts.py is: alert creation (app/routes/sensor_data.py) never calls
-the AI service directly, so a slow or unavailable provider can't delay or
-block alert delivery.
-
 An alert is only ever processed once - explanation_status is set to
 "complete", "skipped", or "failed" whether or not the attempt worked, so a
 persistently failing provider doesn't retry the same backlog forever. The
