@@ -4,6 +4,7 @@ import streamlit as st
 from settings_api import save_settings
 from theme import CREAM, DARK_GREEN, PAGE, page_header
 from units import CELSIUS, FAHRENHEIT
+from user_api import is_admin
 
 
 current = st.session_state["settings"]
@@ -24,19 +25,23 @@ html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"],
 }}
 .st-key-temperature_section,
 .st-key-alerts_section,
-.st-key-privacy_section {{
+.st-key-privacy_section,
+.st-key-admin_section {{
     border: 1px solid {DARK_GREEN};
     background: {CREAM};
     border-radius: 12px;
     padding: 1.25rem;
     margin-bottom: 1rem;
 }}
-.st-key-privacy_section button {{
+.st-key-privacy_section button,
+.st-key-admin_section button {{
     background: {DARK_GREEN} !important;
     border-color: {DARK_GREEN} !important;
 }}
 .st-key-privacy_section button,
-.st-key-privacy_section button * {{
+.st-key-privacy_section button *,
+.st-key-admin_section button,
+.st-key-admin_section button * {{
     color: {CREAM} !important;
     -webkit-text-fill-color: {CREAM} !important;
 }}
@@ -77,6 +82,16 @@ with st.container(key="privacy_section"):
     st.subheader("Privacy/Security")
     if st.button("Change Password"):
         st.switch_page("views/change_pass.py")
+
+if is_admin():
+    with st.container(key="admin_section"):
+        info, action = st.columns([4, 1], vertical_alignment="center")
+        with info:
+            st.subheader("Admin")
+            st.write("Create accounts for new team members.")
+        with action:
+            if st.button("Add User"):
+                st.switch_page("views/add_user.py")
 
 # -------------------------
 # Save

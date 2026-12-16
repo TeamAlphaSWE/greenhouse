@@ -556,3 +556,25 @@ def test_get_sensor_data_does_not_need_the_service_token(client):
     response = client.get(f"/api/v1/sensor_data/{ObjectId()}")
 
     assert response.status_code == 200
+
+
+def test_create_sensor_data_ignores_removed_sensor(app, client):
+    body = valid_reading()
+
+    with app.app_context():
+        sensor_id = sensors.create({
+            "hardware_id": body["hardware_id"],
+            "status": "removed",
+            "zone_id": ObjectId(),
+            "area_id": ObjectId(),
+        })["id"]
+
+    response = client.post("/api/v1/sensor_data", headers=GATEWAY_HEADERS, json=body)
+
+    assert response.status_code == 409
+    assert response.get_json() == {"error": "Sensor has been removed"}
+
+    with app.app_context():
+        assert get_collection("sensor_data").count_documents({}) == 0
+        assert get_collection("sensors").count_documents({"hardware_id": body["hardware_id"]}) == 1
+        assert get_collection("sensors").find_one({"_id": ObjectId(sensor_id)})["status"] == "removed"

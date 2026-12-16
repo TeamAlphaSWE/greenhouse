@@ -104,3 +104,20 @@ def test_server_unreachable_shows_error():
         click_save(app)
 
     assert app.error[0].value == "Couldn't reach the server. Please try again."
+
+def test_admin_section_hidden_for_non_admin():
+    app = load()
+
+    assert not [b for b in app.button if b.label == "Add User"]
+
+
+def test_admin_section_shows_add_user_for_admin():
+    app = AppTest.from_file(str(PAGE), default_timeout=10)
+    app.session_state["settings"] = dict(SAVED)
+    app.session_state["token"] = "abc"
+    app.session_state["admin"] = True
+    app.run()
+
+    assert not app.exception
+    assert [b for b in app.button if b.label == "Add User"]
+    assert "Admin" in [s.value for s in app.subheader]

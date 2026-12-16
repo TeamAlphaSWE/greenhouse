@@ -72,6 +72,35 @@ def test_one_recipient_gets_a_summary_and_alert_is_marked_notified(app, monkeypa
         assert alert["notified"] is True
 
 
+def test_summary_links_to_the_alert_when_site_url_is_configured(app, monkeypatch):
+    with app.app_context():
+        get_collection("alerts").insert_one(_alert())
+        alert_id = get_collection("alerts").find_one({})["_id"]
+
+    _recipient(app)
+    mock_service = _mock_email_service(app, monkeypatch)
+    app.config["SITE_URL"] = "https://greenhouse.example.com/"
+
+    run(app)
+
+    _, _, body = mock_service.send.call_args.args
+    assert f"https://greenhouse.example.com/alert?alert_id={alert_id}" in body
+
+
+def test_summary_has_no_link_when_site_url_is_not_configured(app, monkeypatch):
+    with app.app_context():
+        get_collection("alerts").insert_one(_alert())
+
+    _recipient(app)
+    mock_service = _mock_email_service(app, monkeypatch)
+    app.config["SITE_URL"] = None
+
+    run(app)
+
+    _, _, body = mock_service.send.call_args.args
+    assert body == "- temperature: temperature out of range"
+
+
 def test_recipients_without_alerts_enabled_are_skipped(app, monkeypatch):
     with app.app_context():
         get_collection("alerts").insert_one(_alert())

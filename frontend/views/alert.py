@@ -55,6 +55,13 @@ html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"],
     background: #FFF3CD !important;
     border: 2px solid {GOLD} !important;
 }}
+[class*="linked_alert_"] {{
+    background: #D6E9F8 !important;
+}}
+[class*="linked_alert_"] [data-testid="stVerticalBlockBorderWrapper"] {{
+    background: #D6E9F8 !important;
+    border: 2px solid {DARK_GREEN} !important;
+}}
 </style>
 """, unsafe_allow_html=True)
 
@@ -93,11 +100,16 @@ with st.container(key="alert_summary_section"):
 
         st.metric("Humidity Alerts", humidity_count)
 
+linked_alert_id = st.query_params.get("alert_id")
+
 with st.container(key="recent_alerts_section"):
     st.subheader("Recent Alerts")
 
     if not alerts:
         st.info("No alerts yet. Every reading is inside its area's limits.")
+
+    if linked_alert_id and not any(alert.get("id") == linked_alert_id for alert in alerts):
+        st.warning("This alert is no longer in the recent list.")
 
     for alert_index, alert in enumerate(alerts):
         text = describe_alert(alert, zones)
@@ -105,11 +117,15 @@ with st.container(key="recent_alerts_section"):
             alert.get("type") == "temperature"
             and text["direction"] is None
         )
+        is_linked = linked_alert_id is not None and alert.get("id") == linked_alert_id
+
         container_key = (
             f"unknown_temperature_alert_{alert_index}"
             if unknown_temperature
             else f"recent_alert_{alert_index}"
         )
+        if is_linked:
+            container_key += f"_linked_alert_{alert_index}"
 
         with st.container(border=True, key=container_key):
             left, right = st.columns([3, 1])
