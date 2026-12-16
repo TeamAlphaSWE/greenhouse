@@ -322,6 +322,10 @@ def update_dashboard():
         .st-key-activation_banner p {
             color: #664d03;
         }
+        .st-key-activation_banner [data-testid="stPageLink"],
+        .st-key-activation_banner [data-testid="stPageLink"] * {
+            color: #664d03 !important;
+        }
         </style>
         """, unsafe_allow_html=True)
 
