@@ -63,8 +63,6 @@ def create_sensor_data():
         sensor = sensor_repository.find_by_hardware_id(data["hardware_id"])
         if sensor is None:
             sensor = sensor_repository.create_pending(data["hardware_id"])
-        elif sensor.get("status") == "removed":
-            return jsonify({"error": "Sensor has been removed"}), 409
         reading = sensor_data_repository.create_reading(sensor["id"], values, timestamp)
     except PyMongoError:
         current_app.logger.exception("Failed to save sensor data")
@@ -80,6 +78,9 @@ def create_sensor_data():
 
 def _check_alerts(sensor, values):
     if user_repository.all_alerts_disabled():
+        return
+
+    if sensor.get("status") == "removed":
         return
 
     area_id = sensor.get("area_id")
