@@ -145,7 +145,9 @@ def test_invoke_with_tools_calls_tool_and_returns_final_answer(mock_chat_openai,
     response = ai.invoke([("user", "greet Rocky")], tools=[get_greeting])
 
     assert response == "Hello, Rocky!"
-    mock_model.bind_tools.assert_called_once_with([get_greeting])
+    bound_schema = mock_model.bind_tools.call_args.args[0][0]
+    assert bound_schema["function"]["name"] == "get_greeting"
+    assert "default" not in bound_schema["function"]["parameters"]["properties"]["name"]
     second_call_messages = bound_model.invoke.call_args_list[1].args[0]
     tool_messages = [m for m in second_call_messages if getattr(m, "tool_call_id", None) == "call_1"]
     assert len(tool_messages) == 1
@@ -274,7 +276,8 @@ def test_invoke_falls_back_to_prompted_tools_when_native_tools_unsupported(mock_
     response = ai.invoke([("user", "greet Rocky")], tools=[get_greeting])
 
     assert response == "Hello, Rocky!"
-    mock_model.bind_tools.assert_called_once_with([get_greeting])
+    bound_schema = mock_model.bind_tools.call_args.args[0][0]
+    assert bound_schema["function"]["name"] == "get_greeting"
     assert mock_model.invoke.call_count == 2
 
     first_prompt = mock_model.invoke.call_args_list[0].args[0]
