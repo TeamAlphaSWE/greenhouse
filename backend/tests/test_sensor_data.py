@@ -597,7 +597,7 @@ def test_get_sensor_data_does_not_need_the_service_token(client):
     assert response.status_code == 200
 
 
-def test_create_sensor_data_ignores_removed_sensor(app, client):
+def test_create_sensor_data_still_records_readings_for_removed_sensor(app, client):
     body = valid_reading()
 
     with app.app_context():
@@ -610,10 +610,23 @@ def test_create_sensor_data_ignores_removed_sensor(app, client):
 
     response = client.post("/api/v1/sensor_data", headers=GATEWAY_HEADERS, json=body)
 
-    assert response.status_code == 409
-    assert response.get_json() == {"error": "Sensor has been removed"}
+    assert response.status_code == 201
 
     with app.app_context():
-        assert get_collection("sensor_data").count_documents({}) == 0
-        assert get_collection("sensors").count_documents({"hardware_id": body["hardware_id"]}) == 1
+        assert get_collection("sensor_data").count_documents({"sensor_id": ObjectId(sensor_id)}) == 1
         assert get_collection("sensors").find_one({"_id": ObjectId(sensor_id)})["status"] == "removed"
+
+
+def test_create_sensor_data_no_alert_for_removed_sensor(app, client):
+    body = valid_reading()
+    sensor_id, _ = _active_sensor_in_area(app, body["hardware_id"])
+    with app.app_context():
+        sensors.update(sensor_id, {"status": "removed"})
+    body["values"] = [{"type": "temperature", "value": 32.0}]
+
+    response = client.post("/api/v1/sensor_data", headers=GATEWAY_HEADERS, json=body)
+
+    assert response.status_code == 201
+    with app.app_context():
+        alert_count = get_collection("alerts").count_documents({"sensor_id": ObjectId(sensor_id)})
+    assert alert_count == 0
