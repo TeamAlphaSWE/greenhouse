@@ -326,8 +326,9 @@ with st.container(key="all_sensors_section"):
                               kwargs={"removing_sensor_id": s["id"]})
         if st.session_state.get("removing_sensor_id") == s["id"]:
             st.warning(
-                f"Remove {s.get('name') or s['hardware_id']}? Its history stays, "
-                "but readings from this device are ignored until you restore it."
+                f"Remove {s.get('name') or s['hardware_id']}? It keeps capturing "
+                "readings and its history stays, but it won't appear in any zone "
+                "or trigger alerts until you restore it."
             )
             confirm, cancel = st.columns([1, 1])
             if confirm.button("Confirm remove", key=f"confirm-remove-{s['id']}", type="primary"):
