@@ -176,7 +176,7 @@ def show_sensor_health(sensors):
                     if h["last_seen"] is not None else "—"
                 ),
             } for h in affected]),
-            hide_index=True, use_container_width=True,
+            hide_index=True, width="stretch",
         )
 
 
@@ -420,4 +420,4 @@ with st.container(key="battery_chart"):
         .properties(background="#fff")
         .configure_axis(labelColor="#000", titleColor="#000"),
         use_container_width=True,
-    )
+    )
