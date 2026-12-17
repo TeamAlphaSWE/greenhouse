@@ -15,7 +15,11 @@ class Config:
     )
     SECRET_KEY = os.environ.get("SECRET_KEY", "dev-secret-key-change-me")
     GATEWAY_API_TOKEN = os.environ.get("GATEWAY_API_TOKEN")
-    
+
+    # Public URL of the frontend, used to build links back into the app
+    # (e.g. from notification emails). Not set in deployments without one.
+    SITE_URL = os.environ.get("SITE_URL")
+
     # Sensor health: a sensor is stale when its last reading is older than
     # STALE_FACTOR * its expected reporting interval.
     SENSOR_REPORT_INTERVAL_MINUTES = int(os.environ.get("SENSOR_REPORT_INTERVAL_MINUTES", "120"))
@@ -40,6 +44,9 @@ class Config:
     )
     AI_TIMEOUT = int(
         os.environ.get("AI_TIMEOUT", "30")
+    )
+    REPORT_SUMMARY_DEADLINE_SECONDS = float(
+        os.environ.get("REPORT_SUMMARY_DEADLINE_SECONDS", "8")
     )
 
     # Alert explanations: repeated alerts for the same sensor/measurement

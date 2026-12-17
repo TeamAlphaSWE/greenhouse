@@ -1,4 +1,6 @@
-from alert_utils import describe_alert
+from datetime import datetime, timezone
+
+from alert_utils import alert_status, describe_alert
 
 ZONES = [{
     "id": "z1",
@@ -53,3 +55,17 @@ def test_describe_alert_unknown_area_falls_back_to_saved_message():
     assert text["title"] == "Unknown zone - Temperature Alert"
     assert text["detail"] == "temperature out of range: 35"
     assert text["direction"] is None
+
+
+def test_alert_status_is_active_before_48_hours():
+    now = datetime(2026, 1, 3, tzinfo=timezone.utc)
+    alert = {"created_at": "2026-01-02T12:00:00+00:00"}
+
+    assert alert_status(alert, now=now) == "Active"
+
+
+def test_alert_status_is_old_after_48_hours():
+    now = datetime(2026, 1, 3, tzinfo=timezone.utc)
+    alert = {"created_at": "2026-01-01T00:00:00+00:00"}
+
+    assert alert_status(alert, now=now) == "Old"

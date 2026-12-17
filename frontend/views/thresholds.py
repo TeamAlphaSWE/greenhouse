@@ -3,6 +3,8 @@ from sensor_api import get_zones
 from theme import page_header
 from user_api import is_admin
 from thresholds_api import update_thresholds
+from units import temperature_unit, to_display, to_celsius
+
 st.set_page_config(
     page_title="Thresholds | Greenhouse",
     page_icon="🌱",
@@ -22,10 +24,14 @@ def user_print_thresholds():
             # ----------- obtain temp and humidity seperately here ----------- #
             temperature = target.get("temperature", {})
             humidity = target.get("humidity", {})
+            units = temperature_unit()
+            unit_temp_max, unit_temp_min = temperature.get("max"), temperature.get("min")
+            display_max_temp = to_display(unit_temp_max, units)
+            display_min_temp = to_display(unit_temp_min, units)
 
-            st.subheader("\U0001F321 Temperature")
-            st.write(f"**Max:**  {temperature.get('max', 'null')}")
-            st.write(f"**Min:** {temperature.get('min', 'null')}")
+            st.subheader(f"\U0001F321 Temperature ({units})")
+            st.write(f"**Max:**  {display_max_temp if display_max_temp is not None else 'null'}")
+            st.write(f"**Min:** {display_min_temp if display_min_temp is not None else 'null'}")
             st.subheader("\U0001F4A7 Humidity")
             st.write(f"**Max:** {humidity.get('max', 'null')}")
             st.write(f"**Min:** {humidity.get('min', 'null')}")
@@ -53,19 +59,27 @@ def admin_print_thresholds():
         area_id = temp_area.get("id")
         target = temp_area.get("target_conditions", {})
 
-        # ----------- obtain temp and humidity seperately here ----------- #
+        # ------- convert to appropriate unit first C or F ----------
+        units = temperature_unit()
         temperature = target.get("temperature", {})
         humidity = target.get("humidity", {})
+        unit_temp_max, unit_temp_min = temperature.get("max", 0), temperature.get("min", 0)
+        display_max_temp = round(to_display(unit_temp_max, units))
+        display_min_temp = round(to_display(unit_temp_min, units))
 
-        temp_max, temp_min = temperature.get("max", 0), temperature.get("min", 0)
         humid_max, humid_min = humidity.get("max", 0), humidity.get("min", 0)
 
-        st.subheader("\U0001F321 Temperature")
-        max_temp = st.number_input(f"**Current Max:** {temp_max}", value=temp_max, step=5)
-        min_temp = st.number_input(f"**Current Min:** {temp_min}", value=temp_min, step=5)
+        # ---------- display max and mins. Must convert F to C for update_thresholds() --------------
+        st.subheader(f"\U0001F321 Temperature ({units})")
+        user_max_temp = st.number_input(f"**Current Max:** {display_max_temp}", value=display_max_temp, step=5)
+        user_min_temp = st.number_input(f"**Current Min:** {display_min_temp}", value=display_min_temp, step=5)
         st.subheader("\U0001F4A7 Humidity")
         max_humid = st.number_input(f"**Current Max:** {humid_max}", value=humid_max, step=5)
         min_humid = st.number_input(f"**Current Min:** {humid_min}", value=humid_min, step=5)
+
+        # --------- Since these were intitially floats from F conversion and C is strictly int, this needs to be converted back from float --> int
+        max_temp = int(round(to_celsius(user_max_temp, units)))
+        min_temp = int(round(to_celsius(user_min_temp, units)))
 
         adjustments = {
             "temperature" : {"min" : min_temp, "max" : max_temp},
@@ -78,7 +92,7 @@ def admin_print_thresholds():
                 st.write("Updating thresholds successful!")
             else:
                 st.write("Unable to update thresholds, please try again later.")
-        if st.button("View Thresholds", type="primary"):
+        if st.button("View Thresholds", type="secondary"):
             admin_viewing_thresholds(edit_form)
         
 

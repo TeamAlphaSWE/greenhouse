@@ -4,6 +4,7 @@ import base64
 import json
 import re
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.utils.function_calling import convert_to_openai_tool
 
 # Bounds how many tool-call round trips a single invoke() can take, so a model
 # that keeps calling tools instead of answering can't loop forever.
@@ -17,6 +18,10 @@ class ToolsUnsupportedError(Exception):
     """Raised internally when the provider rejects the API's native `tools`
     parameter, so invoke() can fall back to prompting for tool calls in
     plain text instead of raising straight to the caller."""
+
+class AITimeoutError(RuntimeError):
+    """Raised when a call misses its caller-supplied timeout, so callers that
+    want to retry a slow provider later can tell it apart from a hard failure."""
 
 ALLOWED_IMAGE_MIMES = {
     "image/jpeg",
@@ -44,6 +49,17 @@ def image_from_request_files(files, field="image"):
     if not image_bytes:
         raise ValueError("Uploaded image is empty")
     return image_bytes, image.mimetype
+
+def _drop_schema_defaults(tool_schema: dict) -> dict:
+    """Recursively strip "default" out of a tool's JSON schema. LangChain adds
+    it for any parameter with a Python default value, but "required" already
+    conveys optionality to the model; some providers' strict schema
+    validation rejects "default" as an unsupported keyword."""
+    properties = tool_schema.get("function", {}).get("parameters", {}).get("properties", {})
+    for prop in properties.values():
+        prop.pop("default", None)
+    return tool_schema
+
 
 class AIService:
 
@@ -81,9 +97,9 @@ class AIService:
             store=False,
         )
 
-    def invoke(self, messages, tools=None):
+    def invoke(self, messages, tools=None, timeout=None):
         if not tools:
-            return self._call_model(self.model, messages).text()
+            return self._call_model(self.model, messages, timeout=timeout).text()
 
         try:
             return self._invoke_with_native_tools(messages, tools)
@@ -96,7 +112,11 @@ class AIService:
             return self._invoke_with_prompted_tools(messages, tools)
 
     def _invoke_with_native_tools(self, messages, tools):
-        model = self.model.bind_tools(tools)
+        # Some providers' strict schema validation rejects the "default" keyword
+        # LangChain adds for optional parameters (e.g. `hours: int = 24`), even
+        # though "required" already tells the model which args are optional.
+        schemas = [_drop_schema_defaults(convert_to_openai_tool(t)) for t in tools]
+        model = self.model.bind_tools(schemas)
         tools_by_name = {t.name: t for t in tools}
         messages = list(messages)
 
@@ -160,11 +180,12 @@ class AIService:
             return [messages[0], instructions, *messages[1:]]
         return [instructions, *messages]
 
-    def _call_model(self, model, messages):
+    def _call_model(self, model, messages, timeout=None):
+        kwargs = {"timeout": timeout} if timeout is not None else {}
         try:
-            return model.invoke(messages)
+            return model.invoke(messages, **kwargs)
         except APITimeoutError as error:
-            raise RuntimeError("LLM request timed out") from error
+            raise AITimeoutError("LLM request timed out") from error
         except APIConnectionError as error:
             raise RuntimeError("LLM provider is unavailable") from error
         except APIStatusError as error:

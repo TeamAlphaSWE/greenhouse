@@ -1,4 +1,6 @@
+import csv
 import html
+import io
 from datetime import datetime, time, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -149,25 +151,41 @@ def build_blocks(filter_by, choice, zones, sensors, start, end, unit, include_ai
 def show_number(value):
     return "—" if value is None else fmt(value)
 
-
 def report_frame(report):
     unit = report["unit"]
-    return pd.DataFrame([{
-        "Period": report["period"],
-        report["filter_by"]: b["name"],
-        "Alerts": b["alerts"],
-        f"Temperature avg ({unit})": b["temperature"]["avg"],
-        f"Temperature min ({unit})": b["temperature"]["min"],
-        f"Temperature max ({unit})": b["temperature"]["max"],
-        "Humidity avg (%)": b["humidity"]["avg"],
-        "Humidity min (%)": b["humidity"]["min"],
-        "Humidity max (%)": b["humidity"]["max"],
-        "Note": NO_READINGS if b["message"] else "",
-    } for b in report["blocks"]])
+    rows = []
+    for b in report["blocks"]:
+        row = {
+            "Period": report["period"],
+            report["filter_by"]: b["name"],
+            "Alerts": b["alerts"],
+            f"Temperature avg ({unit})": b["temperature"]["avg"],
+            f"Temperature min ({unit})": b["temperature"]["min"],
+            f"Temperature max ({unit})": b["temperature"]["max"],
+            "Humidity avg (%)": b["humidity"]["avg"],
+            "Humidity min (%)": b["humidity"]["min"],
+            "Humidity max (%)": b["humidity"]["max"],
+            "Note": NO_READINGS if b["message"] else "",
+        }
+        if report["include_ai_summary"] and b["show_ai_summary"]:
+            row["AI Summary"] = b["ai_summary"] or AI_SUMMARY_UNAVAILABLE
+        rows.append(row)
+    return pd.DataFrame(rows)
 
 
 def report_csv(report):
-    return report_frame(report).to_csv(index=False, float_format="%.1f").encode("utf-8")
+    """One AI Summary cell per row when each block has its own (a single
+    zone/sensor); a banner line above the header instead when it's one
+    summary for the whole report (the all-zones/all-sensors case), so the
+    same text isn't repeated down an entire column."""
+    body = report_frame(report).to_csv(index=False, float_format="%.1f")
+    blocks = report["blocks"]
+    if report["include_ai_summary"] and not any(b["show_ai_summary"] for b in blocks):
+        summary = report["ai_summary"] or AI_SUMMARY_UNAVAILABLE
+        banner = io.StringIO()
+        csv.writer(banner).writerow([f"AI summary: {summary}"])
+        body = banner.getvalue() + body
+    return body.encode("utf-8")
 
 
 def period_label(period, start, end, tz):
@@ -259,6 +277,8 @@ def show_filters(zones, sensors):
             "include_ai_summary": include_ai_summary}
 
 
+
+
 def show_results(report):
     head = st.columns([1, 1])
     head[0].subheader("Report results")
@@ -287,13 +307,13 @@ def show_results(report):
         button.download_button(
             "Export CSV", data=report_csv(report),
             file_name=f"greenhouse-report-{datetime.now():%Y-%m-%d}.csv",
-            mime="text/csv", use_container_width=True,
+            mime="text/csv", width="stretch",
         )
 
 
 try:
     zones = get_zones()
-    sensors = get_sensors()
+    sensors = get_sensors(include_removed=True)
 except requests.RequestException:
     st.error("Could not reach the backend. Try again in a moment.")
     st.stop()
