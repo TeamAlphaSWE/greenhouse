@@ -1,6 +1,6 @@
 import streamlit as st
 from sensor_api import get_zones
-from theme import page_header
+from theme import CREAM, DARK_GREEN, LIGHT_GREEN, TEXT, page_header
 from user_api import is_admin
 from thresholds_api import update_thresholds
 from units import temperature_unit, to_display, to_celsius
@@ -10,6 +10,19 @@ st.set_page_config(
     page_icon="🌱",
     layout="wide"
 )
+
+# ----------- Stylization ----------
+st.markdown(f"""
+<style>
+.st-key-threshold_section [data-testid="stHeading"] h3 {{
+    font-weight: bold;
+}}
+
+.st-key-view_threshold_section [data-testid="stHeading"] h3 {{
+    font-weight: bold;
+}}
+</style>
+""", unsafe_allow_html=True)
 
 zones = get_zones()
 # ------------- This function will be what the user sees, just the thresholds and are unable to change them ----------------- #
@@ -38,7 +51,7 @@ def user_print_thresholds():
             st.write("--------------------")
 
 def admin_viewing_thresholds(container):
-    with container.container():
+    with container.container(key="view_threshold_section"):
         user_print_thresholds()
         if st.button("Return to Edit Thresholds", type="primary"):
             st.rerun()
@@ -46,7 +59,7 @@ def admin_viewing_thresholds(container):
 # ---------------- What the admin will see since they can customize temperature/humidity limits ----------- #
 def admin_print_thresholds():
     edit_form = st.empty()
-    with edit_form.container():
+    with edit_form.container(key="threshold_section"):
         zone_options = {z["id"]: z.get("name") or z["id"] for z in zones}
         zone_id = st.selectbox(
             "Choose zone to modify its temperature and humidity thresholds.",

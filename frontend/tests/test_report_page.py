@@ -229,7 +229,7 @@ def test_backend_error_shows_an_error():
 
 
 def test_export_csv_contains_the_shown_data():
-    post = MagicMock(return_value=fake_response(ALL_ZONES))
+    post = MagicMock(return_value=fake_response({**ALL_ZONES, "ai_summary": "All good."}))
     download = MagicMock()
     app = load()
     with patch("streamlit.elements.widgets.button.ButtonMixin.download_button", download):
@@ -238,7 +238,10 @@ def test_export_csv_contains_the_shown_data():
     args = download.call_args
     assert args.args[0] == "Export CSV"
     assert args.kwargs["mime"] == "text/csv"
-    rows = list(csv.DictReader(io.StringIO(args.kwargs["data"].decode("utf-8"))))
+    text = args.kwargs["data"].decode("utf-8")
+    banner_line, table_text = text.split("\n", 1)
+    assert banner_line.strip() == "AI summary: All good."
+    rows = list(csv.DictReader(io.StringIO(table_text)))
     assert [r["Zone"] for r in rows] == ["North Bench", "South Bench"]
     assert rows[0]["Alerts"] == "2"
     assert rows[0]["Temperature avg (°C)"] == "22.9"
@@ -246,3 +249,18 @@ def test_export_csv_contains_the_shown_data():
     assert rows[0]["Humidity max (%)"] == "75.0"
     assert rows[1]["Note"] == "No readings in this period."
     assert rows[1]["Temperature avg (°C)"] == ""
+
+
+def test_export_csv_for_a_single_zone_has_its_own_ai_summary_column_not_a_banner():
+    post = MagicMock(return_value=fake_response({"report": STATS, "alerts": 1, "ai_summary": "Stable all period."}))
+    download = MagicMock()
+    app = load()
+    run(app, post)
+    app.selectbox(key="report_zone").set_value("z2")
+    with patch("streamlit.elements.widgets.button.ButtonMixin.download_button", download):
+        generate(app, post)
+
+    args = download.call_args
+    rows = list(csv.DictReader(io.StringIO(args.kwargs["data"].decode("utf-8"))))
+    assert len(rows) == 1
+    assert rows[0]["AI Summary"] == "Stable all period."

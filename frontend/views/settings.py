@@ -100,7 +100,7 @@ if is_admin():
 if st.button(
     "Save Settings",
     type="primary",
-    use_container_width=True
+    width="stretch"
 ):
     new_settings = {
         "temperature_unit": selected_unit,
